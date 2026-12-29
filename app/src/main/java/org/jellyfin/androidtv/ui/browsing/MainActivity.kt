@@ -56,6 +56,9 @@ class MainActivity : FragmentActivity() {
 
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset(clearHistory = true)
 
+		// Stingray: play what's sent to this TV (Play on my TV, hand-off)
+		org.jellyfin.androidtv.stingray.StingrayRemote.start(this)
+
 		navigationRepository.currentAction
 			.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
 			.onEach {
