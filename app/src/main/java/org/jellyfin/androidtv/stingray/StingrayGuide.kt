@@ -122,6 +122,13 @@ object StingrayGuide {
 		return list
 	}
 
+	/** Whether this person doesn't see a channel (by id and tags), for lists outside the guide such as Networks. */
+	fun hiddenHere(id: String, tags: List<String>): Boolean {
+		val lower = tags.map { it.lowercase() }
+		val nid = normalId(id)
+		return nid in hiddenIds || nid in otherLocals || (!showAdult && "adult" in lower) || lower.any { it in hiddenTags }
+	}
+
 	/** Whether a channel matches one of the channel toggles that are on. */
 	fun matches(channel: BaseItemDto): Boolean {
 		val id = normalId(channel.id)

@@ -34,6 +34,9 @@ class HomeFragmentLiveTVRow(
 			adapter.add(GridButton(LiveTvOption.LIVE_TV_SERIES_OPTION_ID, activity.getString(R.string.lbl_series)))
 		}
 
+		// Stingray: Networks (says so if Stingray Server is missing or too old)
+		adapter.add(GridButton(LiveTvOption.STINGRAY_NETWORKS_OPTION_ID, "Networks"))
+
 		rowsAdapter.add(ListRow(header, adapter))
 	}
 }

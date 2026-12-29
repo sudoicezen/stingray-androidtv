@@ -154,18 +154,37 @@ fun LiveTvGuideFragment.showChannelMenu() {
 		return
 	}
 	val favorite = channel.userData?.isFavorite == true
-	val choices = arrayOf(if (favorite) "Remove from favourites" else "Add to favourites", "Hide this channel")
+	val wrongGuide = org.jellyfin.androidtv.stingray.StingrayGuide.has("guide-check")
+	val choices = listOfNotNull(
+		if (favorite) "Remove from favourites" else "Add to favourites",
+		"Hide this channel",
+		if (wrongGuide) "Wrong guide? Tell the server's owner" else null,
+	).toTypedArray()
 	android.app.AlertDialog.Builder(requireContext())
 		.setTitle(channel.name ?: "")
 		.setItems(choices) { _, which ->
 			when (which) {
 				0 -> toggleFavorite()
 				1 -> hideChannel(channel.id)
+				2 -> reportWrongGuide(channel.id)
 			}
 		}
 		.setNegativeButton(android.R.string.cancel, null)
 		.show()
 		.also { channelMenu = it }
+}
+
+// Stingray: the guide for this channel doesn't match what's on; Stingray Server lists it for the owner's Guide check
+private fun LiveTvGuideFragment.reportWrongGuide(channelId: UUID) {
+	val api by inject<ApiClient>()
+	lifecycleScope.launch {
+		val ok = org.jellyfin.androidtv.stingray.StingrayServer.post(api, "/Stingray/GuideCheck/Report?channel=" + channelId.toString().replace("-", "")) != null
+		android.widget.Toast.makeText(
+			requireContext(),
+			if (ok) "Thanks: the server's owner will check this channel's guide." else "Couldn't send it: Stingray Server didn't answer.",
+			android.widget.Toast.LENGTH_LONG
+		).show()
+	}
 }
 
 private fun LiveTvGuideFragment.hideChannel(channelId: UUID) {

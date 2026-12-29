@@ -30,6 +30,9 @@ object StingrayServer {
 	/** POST to a Stingray Server path; null when the server refuses it. */
 	suspend fun post(api: ApiClient, path: String, body: String? = null): JsonElement? = request(api, "POST", path, body)
 
+	/** DELETE a path; true when the server accepted it. */
+	suspend fun delete(api: ApiClient, path: String): Boolean = request(api, "DELETE", path, null) != null
+
 	private suspend fun request(api: ApiClient, method: String, path: String, body: String?): JsonElement? = withContext(Dispatchers.IO) {
 		val base = api.baseUrl?.trimEnd('/') ?: return@withContext null
 		val token = api.accessToken ?: return@withContext null
