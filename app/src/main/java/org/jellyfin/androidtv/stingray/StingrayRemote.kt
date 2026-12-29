@@ -23,15 +23,40 @@ import org.koin.android.ext.android.inject
 object StingrayRemote {
 	private const val INTERVAL_MS = 3_000L
 
+	private fun showNotice(activity: ComponentActivity, notice: kotlinx.serialization.json.JsonObject, playbackHelper: PlaybackHelper) {
+		val text = notice.string("Text") ?: return
+		val channelId = notice.string("ChannelId")?.toUUIDOrNull()
+		android.app.AlertDialog.Builder(activity)
+			.setTitle(notice.string("Title") ?: "Reminder")
+			.setMessage(text)
+			.apply {
+				if (channelId != null) setPositiveButton("Watch") { _, _ -> playbackHelper.retrieveAndPlay(channelId, false, activity) }
+			}
+			.setNegativeButton("Not now", null)
+			.show()
+	}
+
 	fun start(activity: ComponentActivity) {
 		val api by activity.inject<ApiClient>()
 		val playbackHelper by activity.inject<PlaybackHelper>()
 
 		activity.lifecycleScope.launch {
 			activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-				// Without Stingray Server (or with hand-off turned off there) there's nothing to ask for
-				if (!StingrayServer.features(api).contains("handoff")) return@repeatOnLifecycle
+				val features = StingrayServer.features(api)
+				val handoff = "handoff" in features
+				val notices = "reminders" in features || "alerts" in features
+				// Without Stingray Server there's nothing to ask for
+				if (!handoff && !notices) return@repeatOnLifecycle
+				var nextNotices = 0L
 				while (true) {
+					// Reminders and keyword alerts: "X starts in 2 minutes on Y", with Watch
+					if (notices && System.currentTimeMillis() >= nextNotices) {
+						val reply = StingrayServer.get(api, "/Stingray/Live/Notices") as? kotlinx.serialization.json.JsonObject
+						val seconds = (reply?.get("Seconds") as? JsonPrimitive)?.longOrNull ?: 60L
+						nextNotices = System.currentTimeMillis() + seconds.coerceIn(30, 600) * 1000
+						for (notice in reply?.get("Notices").objects()) showNotice(activity, notice, playbackHelper)
+					}
+					if (!handoff) { delay(INTERVAL_MS); continue }
 					val reply = StingrayServer.get(api, "/Stingray/Remote/Commands")
 					val commands = (reply as? kotlinx.serialization.json.JsonObject)?.get("Commands").objects()
 					for (command in commands) {

@@ -319,7 +319,8 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 if (mSelectedProgramView instanceof ProgramGridCell)
                     showProgramOptions();
                 else if(mSelectedProgramView instanceof GuideChannelHeader)
-                    LiveTvGuideFragmentHelperKt.toggleFavorite(this);
+                    // Stingray: a menu with favourite and hide (hiding needs Stingray Server); otherwise just favourite
+                    LiveTvGuideFragmentHelperKt.showChannelMenu(this);
                 return true;
         }
         return false;

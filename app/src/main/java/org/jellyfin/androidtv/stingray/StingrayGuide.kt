@@ -90,6 +90,16 @@ object StingrayGuide {
 			StingrayServer.get(api, "/Stingray/Teams/Games?hours=24").objects().mapNotNull { it.string("ChannelId") }.map(::normalId).toSet() else emptySet()
 	}
 
+	/** Hides a channel on every TV (Stingray Server's userprefs). */
+	suspend fun hide(api: ApiClient, channelId: java.util.UUID): Boolean {
+		val current = StingrayServer.strings(StingrayServer.get(api, "/Stingray/UserPrefs/hiddenChannels")).map(::normalId).toMutableSet()
+		current.add(normalId(channelId))
+		val body = kotlinx.serialization.json.JsonArray(current.map { JsonPrimitive(it) }).toString()
+		val ok = StingrayServer.post(api, "/Stingray/UserPrefs/hiddenChannels", body) != null
+		if (ok) hiddenIds = current
+		return ok
+	}
+
 	private fun tagsOf(channel: BaseItemDto) = channel.tags.orEmpty().map { it.lowercase() }
 
 	/** The channels this person sees at all (see the class notes). Also notes the channel groups among them. */
