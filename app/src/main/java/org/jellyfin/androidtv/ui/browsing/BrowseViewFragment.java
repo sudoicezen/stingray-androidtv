@@ -200,6 +200,8 @@ public class BrowseViewFragment extends EnhancedBrowseFragment {
                 gridRowAdapter.add(new GridButton(LiveTvOption.LIVE_TV_SCHEDULE_OPTION_ID, getString(R.string.lbl_schedule)));
                 gridRowAdapter.add(new GridButton(LiveTvOption.LIVE_TV_SERIES_OPTION_ID, getString(R.string.lbl_series)));
             }
+            // Stingray: Networks (says so if Stingray Server is missing or too old)
+            gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_NETWORKS_OPTION_ID, "Networks"));
 
             mRowsAdapter.add(new ListRow(gridHeader, gridRowAdapter));
 

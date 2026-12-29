@@ -256,9 +256,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 					LiveTvOption.LIVE_TV_SCHEDULE_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvSchedule)
 					LiveTvOption.LIVE_TV_RECORDINGS_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvRecordings)
 					LiveTvOption.LIVE_TV_SERIES_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvSeriesRecordings)
-					LiveTvOption.STINGRAY_NETWORKS_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayNetworks.show(
-						requireContext(), get<org.jellyfin.sdk.api.client.ApiClient>(), lifecycleScope, get<org.jellyfin.androidtv.util.PlaybackHelper>()
-					)
+					LiveTvOption.STINGRAY_NETWORKS_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayNetworks.open(requireActivity())
 				}
 			}
 

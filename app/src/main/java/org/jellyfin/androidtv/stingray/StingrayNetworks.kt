@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.stingray
 import android.app.AlertDialog
 import android.content.Context
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -33,6 +34,14 @@ object StingrayNetworks {
 	private val genres = listOf("Anime", "Animated", "Comedy", "Drama", "Documentary", "Reality", "Cooking", "Science fiction", "Horror", "Crime")
 
 	private data class Channel(val id: String, val name: String, val number: String, val group: String)
+
+	/** Opens Networks from any screen (the Live TV row on the home screen, the Live TV library's buttons). */
+	@JvmStatic
+	fun open(activity: androidx.fragment.app.FragmentActivity) {
+		val api = org.koin.java.KoinJavaComponent.get<ApiClient>(ApiClient::class.java)
+		val playback = org.koin.java.KoinJavaComponent.get<PlaybackHelper>(PlaybackHelper::class.java)
+		show(activity, api, activity.lifecycleScope, playback)
+	}
 
 	fun show(context: Context, api: ApiClient, scope: CoroutineScope, playback: PlaybackHelper) {
 		scope.launch {

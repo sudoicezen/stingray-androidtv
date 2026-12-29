@@ -235,6 +235,12 @@ public class ItemLauncher {
                     case LiveTvOption.LIVE_TV_SCHEDULE_OPTION_ID:
                         navigationRepository.getValue().navigate(Destinations.INSTANCE.getLiveTvSchedule());
                         break;
+
+                    case LiveTvOption.STINGRAY_NETWORKS_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayNetworks.open((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
                 }
                 break;
         }
