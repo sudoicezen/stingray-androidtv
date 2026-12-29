@@ -7,10 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.preference.LiveTvPreferences
+import org.jellyfin.androidtv.stingray.StingrayGuide
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaType
@@ -39,12 +41,17 @@ fun loadLiveTvChannels(fragment: Fragment, callback: (channels: Collection<BaseI
 
 		runCatching {
 			withContext(Dispatchers.IO) {
-				api.liveTvApi.getLiveTvChannels(
+				val channels = api.liveTvApi.getLiveTvChannels(
 					addCurrentProgram = true,
 					enableFavoriteSorting = liveTvPreferences[LiveTvPreferences.favsAtTop],
 					sortBy = if (sortDatePlayed) setOf(ItemSortBy.DATE_PLAYED) else setOf(ItemSortBy.SORT_NAME),
 					sortOrder = if (sortDatePlayed) SortOrder.DESCENDING else SortOrder.ASCENDING,
+					// Stingray: channel groups are channel tags
+					fields = setOf(ItemFields.TAGS),
 				).content.items
+				// Stingray: leave out hidden channels and groups, adult channels unless shown, other areas' locals
+				StingrayGuide.refresh(api)
+				StingrayGuide.visible(channels)
 			}
 		}.fold(
 			onSuccess = { channels -> callback(channels) },

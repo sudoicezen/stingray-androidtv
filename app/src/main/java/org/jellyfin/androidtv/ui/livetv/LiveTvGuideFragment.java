@@ -31,6 +31,7 @@ import org.jellyfin.androidtv.data.repository.CustomMessageRepository;
 import org.jellyfin.androidtv.databinding.LiveTvGuideBinding;
 import org.jellyfin.androidtv.ui.AsyncImageView;
 import org.jellyfin.androidtv.ui.FriendlyDateButton;
+import org.jellyfin.androidtv.stingray.StingrayGuide;
 import org.jellyfin.androidtv.ui.GuideChannelHeader;
 import org.jellyfin.androidtv.ui.GuidePagingButton;
 import org.jellyfin.androidtv.ui.HorizontalScrollViewListener;
@@ -54,6 +55,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -215,10 +217,16 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
     }
 
     private int getGuideHours() {
-        return mFilters.any() ? FILTERED_HOURS : NORMAL_HOURS;
+        return anyFilter() ? FILTERED_HOURS : NORMAL_HOURS;
+    }
+
+    // Stingray: Jellyfin's programme filters or Stingray's channel toggles (a channel shows when it matches any of them)
+    private boolean anyFilter() {
+        return mFilters.any() || StingrayGuide.INSTANCE.channelTogglesOn();
     }
 
     private void load() {
+        mFilters.load();
         mCurrentGuideStart = LocalDateTime.now();
         fillTimeLine(mCurrentGuideStart, getGuideHours());
         TvManager.loadAllChannels(this, ndx -> {
@@ -461,7 +469,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
             end = mAllChannels.size();
         }
 
-        if (mFilters.any()) {
+        if (anyFilter()) {
             // if we are filtered, then we need to get programs for all channels
             mCurrentDisplayChannelStartNdx = 0;
             mCurrentDisplayChannelEndNdx = mAllChannels.size()-1;
@@ -533,8 +541,14 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 if (isCancelled()) return null;
                 final BaseItemDto channel = TvManager.getChannel(i);
                 if (channel == null) continue;
-                List<BaseItemDto> programs = TvManager.getProgramsForChannel(channel.getId(), mFilters);
-                final LinearLayout row = getProgramRow(programs, channel.getId());
+                // Stingray: a channel matching a channel toggle shows whole; otherwise Jellyfin's programme filters decide
+                boolean stingrayMatch = StingrayGuide.INSTANCE.channelTogglesOn() && StingrayGuide.INSTANCE.matches(channel);
+                List<BaseItemDto> programs;
+                if (stingrayMatch) programs = TvManager.getProgramsForChannel(channel.getId());
+                else if (mFilters.any()) programs = TvManager.getProgramsForChannel(channel.getId(), mFilters);
+                else if (StingrayGuide.INSTANCE.channelTogglesOn()) programs = new ArrayList<>();
+                else programs = TvManager.getProgramsForChannel(channel.getId());
+                final LinearLayout row = getProgramRow(programs, channel.getId(), stingrayMatch);
                 if (row == null) continue; // no row to show
 
                 if (first) {
@@ -577,7 +591,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
         @Override
         protected void onPostExecute(Void aVoid) {
             Timber.d("*** Display programs post execute");
-            if (mCurrentDisplayChannelEndNdx < mAllChannels.size()-1 && !mFilters.any()) {
+            if (mCurrentDisplayChannelEndNdx < mAllChannels.size()-1 && !anyFilter()) {
                 // Show a paging row for channels below
                 int pageDnEnd = mCurrentDisplayChannelEndNdx + PAGE_SIZE;
                 if (pageDnEnd >= mAllChannels.size()) pageDnEnd = mAllChannels.size()-1;
@@ -591,8 +605,11 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
             }
 
             mChannelStatus.setText(displayedChannels+" of "+mAllChannels.size()+" channels");
-            mFilterStatus.setText(mFilters.toString() + " for "+getGuideHours()+" hours");
-            mFilterStatus.setTextColor(mFilters.any() ? Color.WHITE : Color.GRAY);
+            String status = mFilters.toString();
+            String stingrayStatus = StingrayGuide.INSTANCE.describe();
+            if (!stingrayStatus.isEmpty()) status = (mFilters.any() ? status + ", or channels: " : "Showing channels: ") + stingrayStatus;
+            mFilterStatus.setText(status + " for "+getGuideHours()+" hours");
+            mFilterStatus.setTextColor(anyFilter() ? Color.WHITE : Color.GRAY);
 
             mResetButton.setVisibility(mCurrentGuideStart.isAfter(LocalDateTime.now()) ? View.VISIBLE : View.GONE); // show reset button if paged ahead
 
@@ -609,12 +626,12 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
         return new GuideChannelHeader(context, this, channel);
     }
 
-    private LinearLayout getProgramRow(List<BaseItemDto> programs, UUID channelId) {
+    private LinearLayout getProgramRow(List<BaseItemDto> programs, UUID channelId, boolean alwaysShow) {
 
         LinearLayout programRow = new LinearLayout(requireContext());
 
         if (programs.size() == 0) {
-            if (mFilters.any()) return null; // don't show rows with no program data
+            if (anyFilter() && !alwaysShow) return null; // don't show rows with no program data
 
             int minutes = ((Long) ((mCurrentGuideEnd.toInstant(ZoneOffset.UTC).toEpochMilli() - mCurrentGuideStart.toInstant(ZoneOffset.UTC).toEpochMilli()) / 60000)).intValue();
             int slot = 0;

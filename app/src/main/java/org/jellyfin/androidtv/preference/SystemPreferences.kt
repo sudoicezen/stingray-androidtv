@@ -48,6 +48,12 @@ class SystemPreferences(context: Context) : SharedPreferenceStore(
 		val liveTvGuideFilterPremiere = booleanPreference("guide_filter_premiere", false)
 
 		/**
+		 * Stingray: the guide's channel toggles that are on (Favorites, Local, MyTeams, tag:<group>, adult:none),
+		 * joined with "|". See org.jellyfin.androidtv.stingray.StingrayGuide.
+		 */
+		val stingrayGuideToggles = stringPreference("stingray_guide_toggles", "")
+
+		/**
 		 * Stores whether the series filter is active in the channel guide or not
 		 */
 		val liveTvGuideFilterSeries = booleanPreference("guide_filter_series", false)
