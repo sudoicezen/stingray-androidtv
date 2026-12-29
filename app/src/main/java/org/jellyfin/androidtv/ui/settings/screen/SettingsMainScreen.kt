@@ -1,6 +1,15 @@
 package org.jellyfin.androidtv.ui.settings.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.stingray.StingrayInvite
+import org.jellyfin.androidtv.stingray.StingrayServer
+import org.jellyfin.sdk.api.client.ApiClient
+import org.koin.compose.koinInject
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -17,6 +26,14 @@ import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 @Composable
 fun SettingsMainScreen() {
 	val router = LocalRouter.current
+
+	val context = LocalContext.current
+	val api = koinInject<ApiClient>()
+	val userRepository = koinInject<UserRepository>()
+	val scope = rememberCoroutineScope()
+	val canInvite by produceState(false) {
+		value = userRepository.currentUser.value?.policy?.isAdministrator == true && "wizarr" in StingrayServer.features(api)
+	}
 
 	SettingsColumn {
 		item {
@@ -72,6 +89,17 @@ fun SettingsMainScreen() {
 				modifier = Modifier.focusKey(Routes.TELEMETRY),
 			)
 
+		}
+
+		// Stingray: Invite someone, for administrators when Stingray Server has Wizarr linked
+		if (canInvite) item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				headingContent = { Text("Invite someone") },
+				captionContent = { Text("Make a Wizarr invitation and show it as a QR code") },
+				onClick = { StingrayInvite.show(context, api, scope) },
+				modifier = Modifier.focusKey("stingray_invite"),
+			)
 		}
 
 		item {
