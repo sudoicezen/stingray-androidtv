@@ -5,6 +5,9 @@ plugins {
 	alias(libs.plugins.kotlin.serialization)
 }
 
+// Stingray's app id (the code keeps Jellyfin's package names, so merging their fixes stays easy)
+val STINGRAY_APP_ID = "io.github.sudoicezen.stingray.tv"
+
 android {
 	namespace = "org.jellyfin.androidtv"
 	compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -14,7 +17,8 @@ android {
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 
 		// Release version
-		applicationId = namespace
+		// Stingray: its own app id, so it installs beside Jellyfin's app and never replaces it
+		applicationId = STINGRAY_APP_ID
 		versionName = project.getVersionName()
 		versionCode = getVersionCode(versionName!!)
 	}
@@ -58,9 +62,9 @@ android {
 			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 
 			// Set package names used in various XML files
-			resValue("string", "app_id", namespace!!)
-			resValue("string", "app_search_suggest_authority", "${namespace}.content")
-			resValue("string", "app_search_suggest_intent_data", "content://${namespace}.content/intent")
+			resValue("string", "app_id", STINGRAY_APP_ID)
+			resValue("string", "app_search_suggest_authority", "${STINGRAY_APP_ID}.content")
+			resValue("string", "app_search_suggest_intent_data", "content://${STINGRAY_APP_ID}.content/intent")
 
 			// Set flavored application name
 			resValue("string", "app_name", "@string/app_name_release")
@@ -75,9 +79,9 @@ android {
 			applicationIdSuffix = ".debug"
 
 			// Set package names used in various XML files
-			resValue("string", "app_id", namespace + applicationIdSuffix)
-			resValue("string", "app_search_suggest_authority", "${namespace + applicationIdSuffix}.content")
-			resValue("string", "app_search_suggest_intent_data", "content://${namespace + applicationIdSuffix}.content/intent")
+			resValue("string", "app_id", STINGRAY_APP_ID + applicationIdSuffix)
+			resValue("string", "app_search_suggest_authority", "${STINGRAY_APP_ID + applicationIdSuffix}.content")
+			resValue("string", "app_search_suggest_intent_data", "content://${STINGRAY_APP_ID + applicationIdSuffix}.content/intent")
 
 			// Set flavored application name
 			resValue("string", "app_name", "@string/app_name_debug")
@@ -97,7 +101,7 @@ android {
 	}
 }
 
-base.archivesName.set("jellyfin-androidtv-v${project.getVersionName()}")
+base.archivesName.set("stingray-androidtv-v${project.getVersionName()}")
 
 tasks.register("versionTxt") {
 	val path = layout.buildDirectory.asFile.get().resolve("version.txt")

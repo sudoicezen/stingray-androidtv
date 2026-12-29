@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - stingray
       - release-*
   pull_request:
 
