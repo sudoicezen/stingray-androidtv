@@ -47,10 +47,14 @@ object StingrayGuide {
 
 	val showAdult get() = settingOn("stingray.showAdult")
 
+	// Jellyfin tags a channel "Kids" by itself whenever any programme in its guide is marked as children's, so the tag
+	// says nothing about the channel: left out of the groups, and never used to hide channels
+	private val IGNORED_TAG = "kids"
+
 	private val hiddenTags: Set<String>
 		get() = StingrayServer.strings(runCatching {
 			setting("stingray.hiddenTags")?.let { kotlinx.serialization.json.Json.parseToJsonElement(it) }
-		}.getOrNull()).map { it.lowercase() }.toSet()
+		}.getOrNull()).map { it.lowercase() }.filterNot { it == IGNORED_TAG }.toSet()
 
 	// ---- Toggles ----
 
@@ -114,7 +118,7 @@ object StingrayGuide {
 				(showAdult && !noAdult || "adult" !in tags) &&
 				tags.none { it in hiddenTags }
 		}
-		groups = list.flatMap { it.tags.orEmpty() }.filterNot { it.equals("adult", true) }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+		groups = list.flatMap { it.tags.orEmpty() }.filterNot { it.equals("adult", true) || it.equals(IGNORED_TAG, true) }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
 		return list
 	}
 
