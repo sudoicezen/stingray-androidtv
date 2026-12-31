@@ -49,7 +49,11 @@ val playbackModule = module {
 			requestTimeout = Duration.ZERO
 		)
 
-		OkHttpDataSource.Factory(okHttpFactory.createClient(httpClientOptions))
+		// Stingray: stream requests carry the sign-in (Stingray Server's stream guard refuses anonymous streams)
+		val client = okHttpFactory.createClient(httpClientOptions).newBuilder()
+			.addInterceptor(org.jellyfin.androidtv.stingray.StingrayStreamAuth(get<org.jellyfin.sdk.api.client.ApiClient>()))
+			.build()
+		OkHttpDataSource.Factory(client)
 	}
 
 	single { createPlaybackManager() }

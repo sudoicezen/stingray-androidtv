@@ -130,6 +130,10 @@ class MainActivity : FragmentActivity() {
 	private fun onKeyEvent(keyCode: Int, event: KeyEvent?): Boolean = supportFragmentManager.fragments
 		.any { it.onKeyEvent(keyCode, event) }
 
+	// Stingray: OK while a reminder/alert card is showing opens it (before the focused view takes the key)
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+		org.jellyfin.androidtv.stingray.StingrayNoticeCard.dispatchKey(this, event) || super.dispatchKeyEvent(event)
+
 	override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean =
 		onKeyEvent(keyCode, event) || super.onKeyDown(keyCode, event)
 

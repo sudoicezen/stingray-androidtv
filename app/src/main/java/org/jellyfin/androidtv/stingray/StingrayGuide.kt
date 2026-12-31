@@ -60,8 +60,14 @@ object StingrayGuide {
 
 	private val preferences get() = get<SystemPreferences>(SystemPreferences::class.java)
 
-	fun toggles(): List<String> =
-		preferences[SystemPreferences.stingrayGuideToggles].split("|").map { it.trim() }.filter { it.isNotEmpty() }
+	fun toggles(): List<String> {
+		val saved = preferences[SystemPreferences.stingrayGuideToggles].split("|").map { it.trim() }.filter { it.isNotEmpty() }
+		// A group toggle for a group that no longer exists (Teamarr replacing the old NBA/NFL groups) has no box to untick
+		// and would hide every channel, so it's ignored once the channel list (and its groups) is known
+		val known = groups.map { it.lowercase() }.toSet()
+		if (known.isEmpty()) return saved
+		return saved.filterNot { it.startsWith(TAG_PREFIX, true) && it.substring(TAG_PREFIX.length).lowercase() !in known }
+	}
 
 	fun isOn(toggle: String) = toggles().any { it.equals(toggle, ignoreCase = true) }
 
@@ -142,6 +148,20 @@ object StingrayGuide {
 				else -> false
 			}
 		}
+	}
+
+	/**
+	 * Whether a channel's own group matches a programme-category filter that's on (News, Sports, Kids, Movies). Jellyfin's
+	 * filters look only at what's airing, so a 24-hour news channel showing a "Special" (CNN on New Year's Eve) dropped
+	 * out of News for the day; a channel in the matching group now shows whole, as a channel toggle does.
+	 */
+	fun inCategoryGroup(channel: BaseItemDto, news: Boolean, sports: Boolean, kids: Boolean, movies: Boolean): Boolean {
+		if (!(news || sports || kids || movies)) return false
+		val tags = tagsOf(channel)
+		return (news && "news" in tags) ||
+			(sports && ("sports" in tags || "regional sports" in tags)) ||
+			(kids && "kids & family" in tags) ||
+			(movies && "movies & premium" in tags)
 	}
 
 	/** The channel toggles that are on, for the guide's status line. */

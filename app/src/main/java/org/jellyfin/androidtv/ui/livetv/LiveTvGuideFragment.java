@@ -75,6 +75,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
     private TextView mChannelStatus;
     private TextView mFilterStatus;
     private TextView mSummary;
+    private org.jellyfin.androidtv.stingray.StingrayPreview mPreview;
     private AsyncImageView mImage;
     private LinearLayout mInfoRow;
     private LinearLayout mChannels;
@@ -107,6 +108,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
     private final Lazy<PlaybackHelper> playbackHelper = inject(PlaybackHelper.class);
     private final Lazy<ImageHelper> imageHelper = inject(ImageHelper.class);
     private final Lazy<PlaybackLauncher> playbackLauncher = inject(PlaybackLauncher.class);
+    private final Lazy<org.jellyfin.sdk.api.client.ApiClient> api = inject(org.jellyfin.sdk.api.client.ApiClient.class);
     private MutableStateFlow<Boolean> showOptions;
     private MutableStateFlow<Boolean> showFilterOptions;
 
@@ -127,6 +129,9 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
         mFilterStatus.setTextColor(Color.GRAY);
         mInfoRow = binding.infoRow;
         mImage = binding.programImage;
+        // Stingray: the live mini-preview (top right)
+        mPreview = new org.jellyfin.androidtv.stingray.StingrayPreview(androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                api.getValue(), binding.stingrayPreview, binding.stingrayPreviewPlayer, binding.stingrayPreviewLabel);
         mChannels = binding.channels;
         mTimeline = binding.timeline;
         mProgramRows = binding.programRows;
@@ -283,6 +288,12 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
         if (mDetailPopup != null) {
             mDetailPopup.dismiss();
         }
+        stopPreview();
+    }
+
+    // Stingray: release the preview's decoder (before tuning, and when leaving the guide)
+    private void stopPreview() {
+        if (mPreview != null) mPreview.stop();
     }
 
     @Override
@@ -336,9 +347,10 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
             case KeyEvent.KEYCODE_DPAD_CENTER:
                 if ((event.getFlags() & KeyEvent.FLAG_CANCELED_LONG_PRESS) == 0) {
                     if (mSelectedProgramView instanceof ProgramGridCell) {
-                        if (mSelectedProgram.getStartDate().isBefore(LocalDateTime.now()))
+                        if (mSelectedProgram.getStartDate().isBefore(LocalDateTime.now())) {
+                            stopPreview();
                             playbackHelper.getValue().retrieveAndPlay(mSelectedProgram.getChannelId(), false, requireContext());
-                        else
+                        } else
                             showProgramOptions();
                         return true;
                     } else if (mSelectedProgramView instanceof GuideChannelHeader) {
@@ -348,7 +360,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                             @Override
                             public void onResponse(List<BaseItemDto> response) {
                                 if (!isActive()) return;
-                                playbackLauncher.getValue().launch(requireContext(), response);
+                                stopPreview(); playbackLauncher.getValue().launch(requireContext(), response);
                             }
                         });
                     }
@@ -360,7 +372,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                         && mSelectedProgram != null
                         && mSelectedProgram.getChannelId() != null) {
                     // tune to the current channel
-                    playbackHelper.getValue().retrieveAndPlay(mSelectedProgram.getChannelId(), false, requireContext());
+                    stopPreview(); playbackHelper.getValue().retrieveAndPlay(mSelectedProgram.getChannelId(), false, requireContext());
                     return true;
                 }
 
@@ -455,7 +467,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 @Override
                 public void onResponse() {
                     if (!isActive()) return;
-                    playbackHelper.getValue().retrieveAndPlay(mSelectedProgram.getChannelId(), false, requireContext());
+                    stopPreview(); playbackHelper.getValue().retrieveAndPlay(mSelectedProgram.getChannelId(), false, requireContext());
                 }
             });
         }
@@ -543,7 +555,8 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 final BaseItemDto channel = TvManager.getChannel(i);
                 if (channel == null) continue;
                 // Stingray: a channel matching a channel toggle shows whole; otherwise Jellyfin's programme filters decide
-                boolean stingrayMatch = StingrayGuide.INSTANCE.channelTogglesOn() && StingrayGuide.INSTANCE.matches(channel);
+                boolean stingrayMatch = (StingrayGuide.INSTANCE.channelTogglesOn() && StingrayGuide.INSTANCE.matches(channel))
+                        || StingrayGuide.INSTANCE.inCategoryGroup(channel, mFilters.isNews(), mFilters.isSports(), mFilters.isKids(), mFilters.isMovies());
                 List<BaseItemDto> programs;
                 if (stingrayMatch) programs = TvManager.getProgramsForChannel(channel.getId());
                 else if (mFilters.any()) programs = TvManager.getProgramsForChannel(channel.getId(), mFilters);
@@ -779,12 +792,20 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
         }
     }
 
+    // Stingray: the highlighted channel changed: the preview follows it after a short rest
+    private void nudgePreview() {
+        if (mPreview == null || mSelectedProgram == null) return;
+        BaseItemDto channel = TvManager.getChannel(TvManager.getAllChannelsIndex(mSelectedProgram.getChannelId()));
+        mPreview.nudge(mSelectedProgram.getChannelId(), channel != null ? channel.getName() : mSelectedProgram.getChannelName());
+    }
+
     public void setSelectedProgram(RelativeLayout programView) {
         mSelectedProgramView = programView;
         if (mSelectedProgramView instanceof ProgramGridCell) {
             mSelectedProgram = ((ProgramGridCell)mSelectedProgramView).getProgram();
             mHandler.removeCallbacks(detailUpdateTask);
             mHandler.postDelayed(detailUpdateTask, 500);
+            nudgePreview();
         } else if (mSelectedProgramView instanceof GuideChannelHeader) {
             for (int i = 0; i < mChannels.getChildCount(); i++) {
                 if (mSelectedProgramView == mChannels.getChildAt(i)) {
@@ -798,6 +819,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                             if (mSelectedProgram != null) {
                                 mHandler.removeCallbacks(detailUpdateTask);
                                 mHandler.postDelayed(detailUpdateTask, 500);
+                                nudgePreview();
                             }
                             return;
                         }

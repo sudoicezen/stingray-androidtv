@@ -8,6 +8,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import org.jellyfin.androidtv.stingray.StingrayServer.objects
 import org.jellyfin.androidtv.stingray.StingrayServer.string
@@ -23,17 +24,31 @@ import org.koin.android.ext.android.inject
 object StingrayRemote {
 	private const val INTERVAL_MS = 3_000L
 
-	private fun showNotice(activity: ComponentActivity, notice: kotlinx.serialization.json.JsonObject, playbackHelper: PlaybackHelper) {
+	// Each kind has its own switch, synced to every TV (the same settings as the Roku app's), all on by default
+	private fun wanted(kind: String, settings: kotlinx.serialization.json.JsonObject?): Boolean {
+		val key = when (kind) {
+			"alert" -> "keywordAlerts"
+			"team" -> "teamAlerts"
+			"close" -> "closeGameAlerts"
+			else -> "reminderAlerts"
+		}
+		return (settings?.get("stingray.$key") as? JsonPrimitive)?.contentOrNull?.equals("false", ignoreCase = true) != true
+	}
+
+	private fun showNotice(activity: ComponentActivity, notice: kotlinx.serialization.json.JsonObject, settings: kotlinx.serialization.json.JsonObject?, playbackHelper: PlaybackHelper) {
 		val text = notice.string("Text") ?: return
-		val channelId = notice.string("ChannelId")?.toUUIDOrNull()
-		android.app.AlertDialog.Builder(activity)
-			.setTitle(notice.string("Title") ?: "Reminder")
-			.setMessage(text)
-			.apply {
-				if (channelId != null) setPositiveButton("Watch") { _, _ -> playbackHelper.retrieveAndPlay(channelId, false, activity) }
-			}
-			.setNegativeButton("Not now", null)
-			.show()
+		val kind = notice.string("Kind").orEmpty().lowercase()
+		if (!wanted(kind, settings)) return
+		val keyword = notice.string("Keyword").orEmpty()
+		val heading = when (kind) {
+			"alert" -> "Alert: $keyword"
+			"team" -> "Your team: $keyword"
+			"close" -> "Close game: $keyword"
+			else -> "Reminder"
+		}
+		StingrayNoticeCard.add(activity, StingrayNoticeCard.Notice(heading, text, notice.string("ChannelId")?.toUUIDOrNull())) { id ->
+			playbackHelper.retrieveAndPlay(id, false, activity)
+		}
 	}
 
 	fun start(activity: ComponentActivity) {
@@ -54,7 +69,12 @@ object StingrayRemote {
 						val reply = StingrayServer.get(api, "/Stingray/Live/Notices") as? kotlinx.serialization.json.JsonObject
 						val seconds = (reply?.get("Seconds") as? JsonPrimitive)?.longOrNull ?: 60L
 						nextNotices = System.currentTimeMillis() + seconds.coerceIn(30, 600) * 1000
-						for (notice in reply?.get("Notices").objects()) showNotice(activity, notice, playbackHelper)
+						val found = reply?.get("Notices").objects()
+						timber.log.Timber.i("Stingray notices: asked, %d back, next in %d s", found.size, seconds)
+						if (found.isNotEmpty()) {
+							val settings = if ("userprefs" in features) StingrayServer.get(api, "/Stingray/UserPrefs/settings") as? kotlinx.serialization.json.JsonObject else null
+							for (notice in found) showNotice(activity, notice, settings, playbackHelper)
+						}
 					}
 					if (!handoff) { delay(INTERVAL_MS); continue }
 					val reply = StingrayServer.get(api, "/Stingray/Remote/Commands")
