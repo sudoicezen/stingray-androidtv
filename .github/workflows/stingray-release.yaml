@@ -44,5 +44,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" stingray-androidtv.apk --title "Stingray for Android TV $GITHUB_REF_NAME" \
-            --notes "Stingray for Android TV, Google TV and Fire TV. Install it from your Jellyfin server's Stingray page, or download stingray-androidtv.apk below." \
+            --notes "Stingray for Android TV, Google TV and Fire TV. Install it with the free Downloader app: on the TV, type your Jellyfin server's address followed by /tv (for example 192.168.1.4:8096/tv; Stingray Server 0.54.2 or later, and Stingray Web > Get the TV app shows yours), or download stingray-androidtv.apk below. From 0.5.0 the app updates itself from your server." \
             || gh release upload "$GITHUB_REF_NAME" stingray-androidtv.apk --clobber
