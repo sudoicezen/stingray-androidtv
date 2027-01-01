@@ -56,7 +56,7 @@ fun SettingsLiveTvGuideFiltersScreen() {
 		if (StingrayGuide.features.isNotEmpty()) {
 			val channelToggles = buildList {
 				add(StingrayGuide.FAVORITES to "Favourites")
-				if (StingrayGuide.has("locals")) add(StingrayGuide.LOCAL to "Local channels")
+				if (StingrayGuide.has("locals")) add(StingrayGuide.LOCAL to "My local TV")
 				if (StingrayGuide.has("teams")) add(StingrayGuide.MY_TEAMS to "My teams")
 				StingrayGuide.groups.forEach { add(StingrayGuide.TAG_PREFIX + it to "Group: $it") }
 				if (StingrayGuide.showAdult) add(StingrayGuide.NO_ADULT to "No adult channels")
