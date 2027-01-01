@@ -568,7 +568,10 @@ fun ItemRowAdapter.retrieveItems(
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
-				api.itemsApi.getItems(
+				// Stingray: several genres ticked, each required: worked out here, the server reads them as "any"
+				if (filters?.needsAllGenres == true) {
+					org.jellyfin.androidtv.stingray.StingrayLibraryFilters.pageWithAllGenres(api, query, startIndex, batchSize)
+				} else api.itemsApi.getItems(
 					query.copy(
 						startIndex = startIndex,
 						limit = batchSize,

@@ -342,11 +342,18 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     public void setStatusText(String folderName) {
         String text = getString(R.string.lbl_showing) + " ";
         FilterOptions filters = mAdapter.getFilters();
-        if (filters == null || (!filters.isFavoriteOnly() && !filters.isUnwatchedOnly())) {
+        if (filters == null || filters.getActiveCount() == 0) {
             text += getString(R.string.lbl_all_items);
         } else {
-            text += (filters.isUnwatchedOnly() ? getString(R.string.lbl_unwatched) : "") + " " +
-                    (filters.isFavoriteOnly() ? getString(R.string.lbl_favorites) : "");
+            // Stingray: every filter in force, e.g. "Unwatched, Action + Comedy, 1990s, PG-13"
+            java.util.List<String> parts = new java.util.ArrayList<>();
+            if (filters.isUnwatchedOnly()) parts.add(getString(R.string.lbl_unwatched));
+            if (filters.isFavoriteOnly()) parts.add(getString(R.string.lbl_favorites));
+            if (!filters.getGenres().isEmpty()) parts.add(android.text.TextUtils.join(filters.getMatchAnyGenre() ? " or " : " + ", filters.getGenres()));
+            for (Integer d : filters.getDecades()) parts.add(d + "s");
+            for (Integer y : filters.getYears()) parts.add(String.valueOf(y));
+            parts.addAll(filters.getOfficialRatings());
+            text += android.text.TextUtils.join(", ", parts);
         }
 
         if (mAdapter.getStartLetter() != null) {
@@ -744,6 +751,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private ImageButton mUnwatchedButton;
     private ImageButton mFavoriteButton;
     private ImageButton mLetterButton;
+    private ImageButton mFilterButton;
 
     private void updateDisplayPrefs() {
         CoroutineUtils.runOnLifecycle(getLifecycle(), (coroutineScope, continuation) -> {
@@ -833,6 +841,30 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         });
         mFavoriteButton.setContentDescription(getString(R.string.lbl_favorite));
         binding.toolBar.addView(mFavoriteButton);
+
+        // Stingray: genre, decade, year and rating filters that stack with Unwatched and Favorites
+        if (mRowDef.getQueryType() == QueryType.Items && mRowDef.getQuery() != null) {
+            mFilterButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
+            mFilterButton.setImageResource(R.drawable.ic_filter);
+            mFilterButton.setMaxHeight(size);
+            mFilterButton.setAdjustViewBounds(true);
+            mFilterButton.setActivated(mAdapter.getFilters() != null && mAdapter.getFilters().getActiveCount() > 0);
+            mFilterButton.setOnClickListener(v -> {
+                FilterOptions filters = mAdapter.getFilters();
+                if (filters == null) filters = new FilterOptions();
+                final FilterOptions chosen = filters;
+                org.jellyfin.androidtv.stingray.StingrayLibraryFilters.showDialog(this, api.getValue(), mRowDef.getQuery(), chosen, () -> {
+                    mAdapter.setFilters(chosen);
+                    mAdapter.Retrieve();
+                    mFilterButton.setActivated(chosen.getActiveCount() > 0);
+                    if (mUnwatchedButton != null) mUnwatchedButton.setActivated(chosen.isUnwatchedOnly());
+                    mFavoriteButton.setActivated(chosen.isFavoriteOnly());
+                    updateDisplayPrefs();
+                });
+            });
+            mFilterButton.setContentDescription("Filter");
+            binding.toolBar.addView(mFilterButton);
+        }
 
         JumplistPopup jumplistPopup = new JumplistPopup();
         mLetterButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);

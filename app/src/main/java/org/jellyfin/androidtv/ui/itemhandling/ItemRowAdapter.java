@@ -407,7 +407,8 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
                 mAlbumArtistsQuery = ItemRowAdapterHelperKt.setAlbumArtistsFilter(mAlbumArtistsQuery, filters.getFilters());
                 break;
             default:
-                mQuery = ItemRowAdapterHelperKt.setItemsFilter(mQuery, filters.getFilters());
+                // Stingray: genre, decade, year and rating stack with Unwatched and Favorites
+                mQuery = org.jellyfin.androidtv.stingray.StingrayLibraryFilters.apply(mQuery, filters);
         }
         removeRow();
     }
