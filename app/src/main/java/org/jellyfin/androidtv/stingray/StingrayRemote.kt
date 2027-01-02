@@ -83,7 +83,7 @@ object StingrayRemote {
 						}
 					}
 					// Seerr requests: ready to watch, declined, or (for approvers) waiting for approval
-					if (seerrNotices && System.currentTimeMillis() >= nextSeerr) {
+					if (seerrNotices && !StingrayGuide.setting("stingray.seerrNotices").equals("false", true) && System.currentTimeMillis() >= nextSeerr) {
 						val reply = StingrayServer.get(api, "/Stingray/Seerr/Notices") as? kotlinx.serialization.json.JsonObject
 						val seconds = (reply?.get("Seconds") as? JsonPrimitive)?.longOrNull ?: 120L
 						nextSeerr = System.currentTimeMillis() + seconds.coerceIn(30, 900) * 1000

@@ -613,7 +613,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 return kotlin.Unit.INSTANCE;
             });
         } else {
-            playVideoFromJellyfin(item, position, internalOptions);
+            // Stingray: the show's remembered audio and subtitle languages first
+            org.jellyfin.androidtv.stingray.StingrayTrackPrefs.apply(mFragment, item, videoQueueManager.getValue(),
+                    () -> playVideoFromJellyfin(item, position, internalOptions));
         }
     }
 

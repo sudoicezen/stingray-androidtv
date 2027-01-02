@@ -91,6 +91,17 @@ fun SettingsMainScreen() {
 
 		}
 
+		// Stingray: settings that follow this person to every TV (kept on Stingray Server)
+		item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				headingContent = { Text("Stingray settings") },
+				captionContent = { Text("Shared channels, adult channels, notices... the same on every TV") },
+				onClick = { org.jellyfin.androidtv.stingray.StingraySettings.open(context) },
+				modifier = Modifier.focusKey("stingray_settings"),
+			)
+		}
+
 		// Stingray: a PIN for this profile on this TV (asked when opening Stingray as it, and for adult channels)
 		item {
 			ListButton(

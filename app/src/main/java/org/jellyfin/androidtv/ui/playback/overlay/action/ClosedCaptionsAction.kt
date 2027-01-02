@@ -60,6 +60,7 @@ class ClosedCaptionsAction(
 			}
 			setOnMenuItemClickListener { item ->
 				playbackController.setSubtitleIndex(item.itemId)
+				org.jellyfin.androidtv.stingray.StingrayTrackPrefs.saveSubtitle(playbackController.currentlyPlayingItem, playbackController.currentMediaSource, item.itemId)
 				true
 			}
 		}

@@ -46,6 +46,7 @@ class SelectAudioAction(
 			}
 			setOnMenuItemClickListener { item ->
 				playbackController.switchAudioStream(item.itemId)
+				org.jellyfin.androidtv.stingray.StingrayTrackPrefs.saveAudio(playbackController.currentlyPlayingItem, playbackController.currentMediaSource, item.itemId)
 				true
 			}
 		}
