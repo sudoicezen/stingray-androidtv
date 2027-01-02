@@ -30,6 +30,31 @@ object StingrayServer {
 	/** POST to a Stingray Server path; null when the server refuses it. */
 	suspend fun post(api: ApiClient, path: String, body: String? = null): JsonElement? = request(api, "POST", path, body)
 
+	/** POST with no body and return the HTTP status (0 when the server can't be reached), and the reply. */
+	suspend fun postStatus(api: ApiClient, path: String): Pair<Int, JsonElement?> = withContext(Dispatchers.IO) {
+		val base = api.baseUrl?.trimEnd('/') ?: return@withContext 0 to null
+		val token = api.accessToken ?: return@withContext 0 to null
+		runCatching {
+			val connection = URL(base + path).openConnection() as HttpURLConnection
+			try {
+				connection.requestMethod = "POST"
+				connection.connectTimeout = 10_000
+				connection.readTimeout = 20_000
+				connection.setRequestProperty(
+					"Authorization",
+					AuthorizationHeaderBuilder.buildHeader(api.clientInfo.name, api.clientInfo.version, api.deviceInfo.id, api.deviceInfo.name, token)
+				)
+				connection.setRequestProperty("Accept", "application/json")
+				val code = connection.responseCode
+				val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+				val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+				code to (if (text.isBlank()) null else runCatching { json.parseToJsonElement(text) }.getOrNull())
+			} finally {
+				connection.disconnect()
+			}
+		}.onFailure { Timber.w(it, "Stingray Server: POST %s failed", path) }.getOrNull() ?: (0 to null)
+	}
+
 	/** DELETE a path; true when the server accepted it. */
 	suspend fun delete(api: ApiClient, path: String): Boolean = request(api, "DELETE", path, null) != null
 

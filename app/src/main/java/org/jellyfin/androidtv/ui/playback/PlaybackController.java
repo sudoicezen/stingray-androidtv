@@ -555,6 +555,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private boolean mStingrayShared = false;
     private boolean mStingrayStartedOver = false;
 
+    // Stingray: "still watching" every 20 seconds, so the server keeps the channel open
+    private void holdStingrayChannel(BaseItemDto item) {
+        org.jellyfin.androidtv.stingray.StingrayLive.hold(item.getId(), message -> {
+            if (mFragment != null) Utils.showToast(mFragment.getContext(), message);
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
     public boolean isStingrayShared() {
         return mStingrayShared;
     }
@@ -595,6 +603,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     mStingrayShared = true;
                     mCurrentOptions = internalOptions;
                     startItem(item, position, result.streamInfo);
+                    holdStingrayChannel(item);
                 } else if (result.error != null) {
                     Utils.showToast(mFragment.getContext(), result.error);
                     mFragment.closePlayer();
@@ -935,6 +944,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void stop() {
+        org.jellyfin.androidtv.stingray.StingrayLive.stopHolding();
         refreshCurrentPosition();
         Timber.i("stop called at %s", mCurrentPosition);
         stopReportLoop();
@@ -959,6 +969,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void endPlayback(Boolean closeActivity) {
+        if (mStingrayShared) org.jellyfin.androidtv.stingray.StingrayLive.leave();
         if (closeActivity && mFragment != null) {
             mFragment.closePlayer();
         }

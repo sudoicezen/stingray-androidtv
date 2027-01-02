@@ -124,4 +124,45 @@ object StingrayLive {
 			}))
 		}
 	}
+
+	// ---- Still watching: the server lets a channel go when a TV stops saying so ----
+
+	private var heartbeat: kotlinx.coroutines.Job? = null
+
+	/**
+	 * Tells the server every 20 seconds that this TV is still watching [channelId] (paused or not), as the Roku does:
+	 * without it the server's hold lapses after 45 seconds and the channel closes a few minutes later, mid-programme.
+	 * [onMessage] gets the server's note when someone else took this TV's stream over.
+	 */
+	@JvmStatic
+	fun hold(channelId: java.util.UUID, onMessage: (String) -> Unit) {
+		heartbeat?.cancel()
+		heartbeat = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch {
+			while (true) {
+				kotlinx.coroutines.delay(20_000)
+				val (code, reply) = StingrayServer.postStatus(api(), "/Stingray/Live/Heartbeat?channel=$channelId")
+				when (code) {
+					410 -> {
+						onMessage(reply.string("Message") ?: "Someone else needed this stream.")
+						break
+					}
+					404 -> break
+				}
+			}
+		}
+	}
+
+	/** Stops saying "still watching" (another channel, or the player is going). */
+	@JvmStatic
+	fun stopHolding() {
+		heartbeat?.cancel()
+		heartbeat = null
+	}
+
+	/** This TV left live TV: its channels stay open for their keep-open time, then close. */
+	@JvmStatic
+	fun leave() {
+		stopHolding()
+		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch { StingrayServer.post(api(), "/Stingray/Live/Leave") }
+	}
 }
