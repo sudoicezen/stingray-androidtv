@@ -206,6 +206,7 @@ public class BrowseViewFragment extends EnhancedBrowseFragment {
             gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_SPORTS_OPTION_ID, "Sports"));
             gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID, "Recordings manager"));
             gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_LOCALS_OPTION_ID, "My local channels"));
+            if (org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.Companion.available()) gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_MULTIVIEW_OPTION_ID, "Multiview"));
 
             mRowsAdapter.add(new ListRow(gridHeader, gridRowAdapter));
 

@@ -459,6 +459,10 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
                         org.jellyfin.androidtv.stingray.StingrayLocals.open(requireActivity());
                         break;
 
+                    case LiveTvOption.STINGRAY_MULTIVIEW_OPTION_ID:
+                        org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.Companion.openHub(requireActivity());
+                        break;
+
                     default:
                         Toast.makeText(requireContext(), item.toString() + getString(R.string.msg_not_implemented), Toast.LENGTH_SHORT).show();
                         break;

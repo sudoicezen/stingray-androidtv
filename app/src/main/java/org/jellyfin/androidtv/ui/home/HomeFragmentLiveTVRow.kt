@@ -40,6 +40,7 @@ class HomeFragmentLiveTVRow(
 		adapter.add(GridButton(LiveTvOption.STINGRAY_SPORTS_OPTION_ID, "Sports"))
 		adapter.add(GridButton(LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID, "Recordings manager"))
 		adapter.add(GridButton(LiveTvOption.STINGRAY_LOCALS_OPTION_ID, "My local channels"))
+		if (org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.available()) adapter.add(GridButton(LiveTvOption.STINGRAY_MULTIVIEW_OPTION_ID, "Multiview"))
 
 		rowsAdapter.add(ListRow(header, adapter))
 	}

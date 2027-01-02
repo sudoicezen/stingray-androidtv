@@ -30,6 +30,7 @@ import org.jellyfin.androidtv.ui.playback.overlay.action.AndroidAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ChannelBarChannelAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ChapterAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.StingrayStartOverAction;
+import org.jellyfin.androidtv.ui.playback.overlay.action.StingrayMultiviewAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ClosedCaptionsAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.CustomAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.FastForwardAction;
@@ -68,6 +69,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     // TV actions
     private PreviousLiveTvChannelAction previousLiveTvChannelAction;
     private StingrayStartOverAction stingrayStartOverAction;
+    private StingrayMultiviewAction stingrayMultiviewAction;
     private ChannelBarChannelAction channelBarChannelAction;
     private GuideAction guideAction;
     private RecordAction recordAction;
@@ -211,6 +213,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         previousLiveTvChannelAction.setLabels(new String[]{context.getString(R.string.lbl_prev_item)});
         stingrayStartOverAction = new StingrayStartOverAction(context, this);
         stingrayStartOverAction.setLabels(new String[]{"Start over (again: back to live)"});
+        stingrayMultiviewAction = new StingrayMultiviewAction(context, this);
+        stingrayMultiviewAction.setLabels(new String[]{"Watch two channels (picture in picture)"});
         channelBarChannelAction = new ChannelBarChannelAction(context, this);
         channelBarChannelAction.setLabels(new String[]{context.getString(R.string.lbl_other_channels)});
         guideAction = new GuideAction(context, this);
@@ -266,6 +270,9 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             // Stingray: Start Over, with Stingray Server's shared channels
             if (org.jellyfin.androidtv.stingray.StingrayGuide.INSTANCE.has("live-shared")) {
                 secondaryActionsAdapter.add(stingrayStartOverAction);
+            }
+            if (org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.Companion.available()) {
+                secondaryActionsAdapter.add(stingrayMultiviewAction);
             }
             if (playerAdapter.canRecordLiveTv()) {
                 secondaryActionsAdapter.add(recordAction);

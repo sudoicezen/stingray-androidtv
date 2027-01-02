@@ -16,4 +16,7 @@ object LiveTvOption {
 	/** Stingray: the Recordings manager and My Local Channels. */
 	const val STINGRAY_RECORDINGS_OPTION_ID = 9000
 	const val STINGRAY_LOCALS_OPTION_ID = 10000
+
+	/** Stingray: Multiview and picture in picture. */
+	const val STINGRAY_MULTIVIEW_OPTION_ID = 11000
 }

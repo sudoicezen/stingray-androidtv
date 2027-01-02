@@ -265,6 +265,12 @@ public class ItemLauncher {
                             org.jellyfin.androidtv.stingray.StingrayLocals.open((androidx.fragment.app.FragmentActivity) context);
                         }
                         break;
+
+                    case LiveTvOption.STINGRAY_MULTIVIEW_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.Companion.openHub((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
                 }
                 break;
         }

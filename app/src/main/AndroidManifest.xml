@@ -143,5 +143,11 @@
             android:windowSoftInputMode="adjustNothing" />
 
         <activity android:name=".ui.playback.ExternalPlayerActivity" />
+
+        <!-- Stingray: Multiview and picture in picture -->
+        <activity
+            android:name=".stingray.StingrayMultiviewActivity"
+            android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.Jellyfin" />
     </application>
 </manifest>

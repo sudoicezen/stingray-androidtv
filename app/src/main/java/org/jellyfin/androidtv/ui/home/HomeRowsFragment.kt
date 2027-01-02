@@ -261,6 +261,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 					LiveTvOption.STINGRAY_SPORTS_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayLiveHubs.openSports(requireActivity())
 					LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayRecordings.open(requireActivity())
 					LiveTvOption.STINGRAY_LOCALS_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayLocals.open(requireActivity())
+					LiveTvOption.STINGRAY_MULTIVIEW_OPTION_ID -> org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.openHub(requireActivity())
 				}
 			}
 
