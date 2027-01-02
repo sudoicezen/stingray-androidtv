@@ -563,6 +563,21 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         });
     }
 
+    /** Stingray: "Bad picture" - another feed from the server, then this player restarts on the new copy. */
+    public void stingrayBadPicture() {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (mFragment == null || item == null) return;
+        if (!mStingrayShared) {
+            Utils.showToast(mFragment.getContext(), "This needs the channel to play through Stingray Server");
+            return;
+        }
+        org.jellyfin.androidtv.stingray.StingrayLive.badPicture(mFragment.requireContext(), item.getId(), ok -> {
+            // Once the server's new copy is running, restart this player too (a drifted player keeps its timing otherwise)
+            if (ok) mHandler.postDelayed(() -> { if (mFragment != null && isLiveTv) refreshStream(); }, 6000);
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
     public boolean isStingrayShared() {
         return mStingrayShared;
     }
@@ -604,6 +619,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     mCurrentOptions = internalOptions;
                     startItem(item, position, result.streamInfo);
                     holdStingrayChannel(item);
+                } else if (result.busy != null) {
+                    // Every stream in use: offer to take one over, then try again
+                    org.jellyfin.androidtv.stingray.StingrayLive.askTakeover(mFragment.requireContext(), result.busy,
+                            () -> { if (mFragment != null) playInternal(item, position, internalOptions); },
+                            () -> { if (mFragment != null) mFragment.closePlayer(); });
                 } else if (result.error != null) {
                     Utils.showToast(mFragment.getContext(), result.error);
                     mFragment.closePlayer();

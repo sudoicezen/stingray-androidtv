@@ -518,6 +518,20 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                     }
                 }
 
+                // Stingray: Left/Right flip through this TV's recent channels (still open, so instant), then the guide
+                if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+                        && playbackControllerContainer.getValue().getPlaybackController().isLiveTv()
+                        && playbackControllerContainer.getValue().getPlaybackController().isStingrayShared()
+                        && !mPopupPanelVisible && !mGuideVisible && !leanbackOverlayFragment.isControlsOverlayVisible()) {
+                    BaseItemDto playing = playbackControllerContainer.getValue().getPlaybackController().getCurrentlyPlayingItem();
+                    java.util.UUID next = playing == null ? null : org.jellyfin.androidtv.stingray.StingrayLive.surf(playing.getId(),
+                            keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, org.jellyfin.androidtv.stingray.StingrayGuide.INSTANCE.visible(TvManager.getAllChannels() == null ? java.util.Collections.emptyList() : TvManager.getAllChannels()));
+                    if (next != null) {
+                        switchChannel(next, false);
+                        return true;
+                    }
+                }
+
                 if (playbackControllerContainer.getValue().getPlaybackController().isLiveTv() && !mPopupPanelVisible && !mGuideVisible && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (!leanbackOverlayFragment.isControlsOverlayVisible()) {
                         leanbackOverlayFragment.setShouldShowOverlay(false);

@@ -30,7 +30,11 @@ object StingrayLive {
 	private fun api() = get<ApiClient>(ApiClient::class.java)
 
 	/** What came back for a channel: a stream to play, a reason it can't play (all streams in use), or neither. */
-	class Result(@JvmField val streamInfo: StreamInfo?, @JvmField val error: String?)
+	class Result(@JvmField val streamInfo: StreamInfo?, @JvmField val error: String?, @JvmField val busy: JsonObject? = null)
+
+	/** This TV's other channels still open on the server, most recent first (from the last Watch), for Left/Right. */
+	@Volatile
+	private var recent: List<String> = emptyList()
 
 	/** Whether this person plays channels through Stingray Server (on unless turned off in their settings). */
 	private fun wanted(): Boolean =
@@ -50,10 +54,15 @@ object StingrayLive {
 		if (StingrayGuide.features.isEmpty()) StingrayGuide.refresh(api)
 		if (!wanted()) return Result(null, null)
 		val keep = StingrayGuide.setting("stingray.liveKeepMinutes") ?: "0"
-		// A channel nobody has open can take a while to start
-		val reply = StingrayServer.post(api, "/Stingray/Live/Watch?channel=${item.id}&keep=$keep") as? JsonObject
-			?: return Result(null, null)
+		// A channel nobody has open can take a while to start (some sources take up to two minutes)
+		val (code, element) = StingrayServer.postStatus(api, "/Stingray/Live/Watch?channel=${item.id}&keep=$keep", readTimeoutMs = 150_000)
+		val reply = element as? JsonObject
+		// Every stream is in use: the server lists the ones that may be taken over
+		if (code == 409 && reply != null) return Result(null, reply.string("Error"), busy = reply)
+		if (code == 400) reply.string("Error")?.takeIf { it.isNotBlank() }?.let { return Result(null, it) }
+		if (code !in 200..299 || reply == null) return Result(null, null)
 		reply.string("Error")?.takeIf { it.isNotBlank() }?.let { return Result(null, it) }
+		recent = StingrayServer.strings(reply["Recent"]).map { it.replace("-", "").lowercase() }
 		val path = reply.string("Url") ?: return Result(null, null)
 		val base = api.baseUrl?.trimEnd('/') ?: return Result(null, null)
 		Timber.i("Stingray shared channel %s: %s", item.name, path)
@@ -164,5 +173,91 @@ object StingrayLive {
 	fun leave() {
 		stopHolding()
 		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch { StingrayServer.post(api(), "/Stingray/Live/Leave") }
+	}
+
+	// ---- Every stream in use: take one over ----
+
+	/**
+	 * The server said every stream is in use and listed them. Asks which to take over (or takes the first one that
+	 * may be, when the administrator turned the question off), then calls [retry]; [cancel] when there's nothing to
+	 * take or the person says no.
+	 */
+	@JvmStatic
+	fun askTakeover(context: android.content.Context, busy: JsonObject, retry: Runnable, cancel: Runnable) {
+		val streams = (busy["Streams"]).let { runCatching { it?.let { e -> (e as kotlinx.serialization.json.JsonArray).map { x -> x as JsonObject } } }.getOrNull() }.orEmpty()
+		val takeable = streams.filter { (it["CanTakeOver"] as? JsonPrimitive)?.booleanOrNull == true }
+		if (takeable.isEmpty()) {
+			android.widget.Toast.makeText(context, (busy.string("Error") ?: "Every stream is in use.") + " None can be taken over right now.", android.widget.Toast.LENGTH_LONG).show()
+			cancel.run()
+			return
+		}
+		val confirm = (busy["Confirm"] as? JsonPrimitive)?.booleanOrNull != false
+		if (!confirm) return takeOver(context, takeable.first().string("Id").orEmpty(), retry, cancel)
+		val labels = takeable.map { s -> "${s.string("Channel") ?: "A channel"}  (${s.string("Who") ?: "someone"})" }
+		android.app.AlertDialog.Builder(context)
+			.setTitle("Every stream is in use")
+			.setMessage(null)
+			.setItems(labels.toTypedArray()) { _, which -> takeOver(context, takeable[which].string("Id").orEmpty(), retry, cancel) }
+			.setNegativeButton("Cancel") { _, _ -> cancel.run() }
+			.setOnCancelListener { cancel.run() }
+			.show()
+	}
+
+	private fun takeOver(context: android.content.Context, id: String, retry: Runnable, cancel: Runnable) {
+		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch {
+			val (code, reply) = StingrayServer.postStatus(api(), "/Stingray/Live/Takeover?target=${java.net.URLEncoder.encode(id, "UTF-8")}", readTimeoutMs = 60_000)
+			if (code in 200..299) {
+				android.widget.Toast.makeText(context, "Took the stream over. Starting the channel…", android.widget.Toast.LENGTH_SHORT).show()
+				kotlinx.coroutines.delay(3_000)
+				retry.run()
+			} else {
+				android.widget.Toast.makeText(context, reply.string("Error") ?: "Couldn't take that stream over.", android.widget.Toast.LENGTH_LONG).show()
+				cancel.run()
+			}
+		}
+	}
+
+	// ---- Bad picture: another feed ----
+
+	/** Asks the server to switch the channel to its next feed and restart its copy; [done] gets whether it worked. */
+	@JvmStatic
+	fun badPicture(context: android.content.Context, channelId: java.util.UUID, done: (Boolean) -> Unit) {
+		android.widget.Toast.makeText(context, "Trying another feed…", android.widget.Toast.LENGTH_SHORT).show()
+		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch {
+			val (code, reply) = StingrayServer.postStatus(api(), "/Stingray/Live/BadChannel?channel=$channelId", readTimeoutMs = 60_000)
+			val ok = code in 200..299
+			val message = reply.string("Message") ?: if (ok) "Restarted the channel." else "Couldn't reach the server."
+			android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+			done(ok)
+		}
+	}
+
+	// ---- Left/Right: this TV's recent channels ----
+
+	private var surfIds: List<String> = emptyList()
+	private var surfPos = 0
+
+	/**
+	 * Where Left/Right go, as on the Roku: this channel, this TV's other channels still open on the server (most
+	 * recent first, so they start at once), then the guide from the next channel on. Left goes back the same way.
+	 */
+	@JvmStatic
+	fun surf(current: java.util.UUID, forward: Boolean, channels: List<BaseItemDto>?): java.util.UUID? {
+		if (!wanted() || channels.isNullOrEmpty()) return null
+		val id = current.toString().replace("-", "").lowercase()
+		val byId = channels.associateBy { it.id.toString().replace("-", "").lowercase() }
+		if (surfIds.getOrNull(surfPos) != id || surfIds.any { it !in byId }) {
+			val index = channels.indexOfFirst { it.id.toString().replace("-", "").lowercase() == id }
+			if (index < 0) return null
+			val ring = LinkedHashSet<String>()
+			ring += id
+			recent.filter { it in byId }.forEach { ring += it }
+			for (i in 1 until channels.size) ring += channels[(index + i) % channels.size].id.toString().replace("-", "").lowercase()
+			surfIds = ring.toList()
+			surfPos = 0
+		}
+		if (surfIds.size < 2) return null
+		surfPos = (surfPos + (if (forward) 1 else -1) + surfIds.size) % surfIds.size
+		return byId[surfIds[surfPos]]?.id
 	}
 }

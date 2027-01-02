@@ -31,7 +31,7 @@ object StingrayServer {
 	suspend fun post(api: ApiClient, path: String, body: String? = null): JsonElement? = request(api, "POST", path, body)
 
 	/** POST with no body and return the HTTP status (0 when the server can't be reached), and the reply. */
-	suspend fun postStatus(api: ApiClient, path: String): Pair<Int, JsonElement?> = withContext(Dispatchers.IO) {
+	suspend fun postStatus(api: ApiClient, path: String, readTimeoutMs: Int = 20_000): Pair<Int, JsonElement?> = withContext(Dispatchers.IO) {
 		val base = api.baseUrl?.trimEnd('/') ?: return@withContext 0 to null
 		val token = api.accessToken ?: return@withContext 0 to null
 		runCatching {
@@ -39,7 +39,7 @@ object StingrayServer {
 			try {
 				connection.requestMethod = "POST"
 				connection.connectTimeout = 10_000
-				connection.readTimeout = 20_000
+				connection.readTimeout = readTimeoutMs
 				connection.setRequestProperty(
 					"Authorization",
 					AuthorizationHeaderBuilder.buildHeader(api.clientInfo.name, api.clientInfo.version, api.deviceInfo.id, api.deviceInfo.name, token)

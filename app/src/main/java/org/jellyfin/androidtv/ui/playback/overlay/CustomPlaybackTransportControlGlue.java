@@ -31,6 +31,7 @@ import org.jellyfin.androidtv.ui.playback.overlay.action.ChannelBarChannelAction
 import org.jellyfin.androidtv.ui.playback.overlay.action.ChapterAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.StingrayStartOverAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.StingrayMultiviewAction;
+import org.jellyfin.androidtv.ui.playback.overlay.action.StingrayBadPictureAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ClosedCaptionsAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.CustomAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.FastForwardAction;
@@ -70,6 +71,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     private PreviousLiveTvChannelAction previousLiveTvChannelAction;
     private StingrayStartOverAction stingrayStartOverAction;
     private StingrayMultiviewAction stingrayMultiviewAction;
+    private StingrayBadPictureAction stingrayBadPictureAction;
     private ChannelBarChannelAction channelBarChannelAction;
     private GuideAction guideAction;
     private RecordAction recordAction;
@@ -215,6 +217,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         stingrayStartOverAction.setLabels(new String[]{"Start over (again: back to live)"});
         stingrayMultiviewAction = new StingrayMultiviewAction(context, this);
         stingrayMultiviewAction.setLabels(new String[]{"Watch two channels (picture in picture)"});
+        stingrayBadPictureAction = new StingrayBadPictureAction(context, this);
+        stingrayBadPictureAction.setLabels(new String[]{"Bad picture? Try another feed"});
         channelBarChannelAction = new ChannelBarChannelAction(context, this);
         channelBarChannelAction.setLabels(new String[]{context.getString(R.string.lbl_other_channels)});
         guideAction = new GuideAction(context, this);
@@ -273,6 +277,9 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             }
             if (org.jellyfin.androidtv.stingray.StingrayMultiviewActivity.Companion.available()) {
                 secondaryActionsAdapter.add(stingrayMultiviewAction);
+            }
+            if (org.jellyfin.androidtv.stingray.StingrayGuide.INSTANCE.has("bad-channel")) {
+                secondaryActionsAdapter.add(stingrayBadPictureAction);
             }
             if (playerAdapter.canRecordLiveTv()) {
                 secondaryActionsAdapter.add(recordAction);
