@@ -59,6 +59,7 @@ class MainActivity : FragmentActivity() {
 		// Stingray: play what's sent to this TV (Play on my TV, hand-off)
 		org.jellyfin.androidtv.stingray.StingrayRemote.start(this)
 		org.jellyfin.androidtv.stingray.StingrayUpdater.check(this)
+		org.jellyfin.androidtv.stingray.StingrayExtras.maybeSetup(this)
 
 		navigationRepository.currentAction
 			.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)

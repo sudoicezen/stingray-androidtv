@@ -64,6 +64,16 @@ object StingraySettings {
 			labels += "Keep a channel open after leaving it:  ${keepChoices.firstOrNull { it.first == keep }?.second ?: "$keep minutes"}"
 			extras += { chooseKeep(context, settings) }
 		}
+		if (StingrayGuide.has("live-shared")) {
+			labels += "Channel groups…"
+			extras += { StingrayExtras.channelGroups(context) }
+			labels += "Hidden channels…"
+			extras += { StingrayExtras.hiddenChannels(context) }
+		}
+		labels += "Your viewing stats"
+		extras += { StingrayExtras.stats(context) }
+		labels += "Run the first-start setup again"
+		extras += { StingrayExtras.setup(context) }
 		if (StingrayPhotos.available()) {
 			val saver = value(settings, "stingray.screensaver") ?: "artwork"
 			labels += "Screensaver:  ${screensaverChoices.firstOrNull { it.first == saver }?.second ?: "Library artwork"}"
