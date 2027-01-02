@@ -30,9 +30,12 @@ object StingraySettings {
 		Toggle("stingray.showAdult", "Show adult channels", false),
 		Toggle("stingray.showAllLocals", "Show every local channel (not only yours)", false, "locals-hidden"),
 		Toggle("stingray.shareWatching", "Let others in the house see what I watch", true, "watching-now"),
+		Toggle("stingray.themeMusic", "Theme music on film and show pages", true),
 		Toggle("stingray.serverNotices", "Server notices", true, "server-notices"),
 		Toggle("stingray.seerrNotices", "Request notices", true, "seerr"),
 	)
+
+	private val screensaverChoices = listOf("artwork" to "Library artwork", "photos" to "Photos (Immich albums)")
 
 	private val keepChoices = listOf(0 to "The server's setting", 2 to "2 minutes", 5 to "5 minutes", 15 to "15 minutes", 30 to "30 minutes", 60 to "1 hour")
 
@@ -56,11 +59,20 @@ object StingraySettings {
 		val shown = toggles.filter { it.feature == null || StingrayGuide.has(it.feature) }
 		val keep = value(settings, "stingray.liveKeepMinutes")?.toIntOrNull() ?: 0
 		val labels = shown.map { "${it.title}:  ${if (on(settings, it)) "On" else "Off"}" }.toMutableList()
-		if (StingrayGuide.has("live-shared")) labels += "Keep a channel open after leaving it:  ${keepChoices.firstOrNull { it.first == keep }?.second ?: "$keep minutes"}"
+		val extras = mutableListOf<() -> Unit>()
+		if (StingrayGuide.has("live-shared")) {
+			labels += "Keep a channel open after leaving it:  ${keepChoices.firstOrNull { it.first == keep }?.second ?: "$keep minutes"}"
+			extras += { chooseKeep(context, settings) }
+		}
+		if (StingrayPhotos.available()) {
+			val saver = value(settings, "stingray.screensaver") ?: "artwork"
+			labels += "Screensaver:  ${screensaverChoices.firstOrNull { it.first == saver }?.second ?: "Library artwork"}"
+			extras += { chooseScreensaver(context, settings) }
+		}
 		AlertDialog.Builder(context)
 			.setTitle("Stingray settings (the same on every TV)")
 			.setItems(labels.toTypedArray()) { _, which ->
-				if (which >= shown.size) return@setItems chooseKeep(context, settings)
+				if (which >= shown.size) return@setItems extras[which - shown.size]()
 				val t = shown[which]
 				val turnOn = !on(settings, t)
 				ProcessLifecycleOwner.get().lifecycleScope.launch {
@@ -74,6 +86,19 @@ object StingraySettings {
 				}
 			}
 			.setNegativeButton("Done", null)
+			.show()
+	}
+
+	private fun chooseScreensaver(context: Context, settings: MutableMap<String, JsonElement>) {
+		AlertDialog.Builder(context)
+			.setTitle("Screensaver")
+			.setItems(screensaverChoices.map { it.second }.toTypedArray()) { _, which ->
+				settings["stingray.screensaver"] = JsonPrimitive(screensaverChoices[which].first)
+				ProcessLifecycleOwner.get().lifecycleScope.launch {
+					save(context, settings)
+					show(context, settings)
+				}
+			}
 			.show()
 	}
 

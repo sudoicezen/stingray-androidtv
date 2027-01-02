@@ -224,6 +224,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     @Override
     public void onResume() {
         super.onResume();
+        // Stingray: back on this page (from a season, say): its theme music again
+        if (mBaseItem != null) org.jellyfin.androidtv.stingray.StingrayThemeMusic.show(requireContext(), mBaseItem);
 
         ClockBehavior clockBehavior = userPreferences.getValue().get(UserPreferences.Companion.getClockBehavior());
         if (clockBehavior == ClockBehavior.ALWAYS || clockBehavior == ClockBehavior.IN_MENUS) {
@@ -284,6 +286,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     public void onPause() {
         super.onPause();
         stopClock();
+        org.jellyfin.androidtv.stingray.StingrayThemeMusic.leave();
     }
 
     @Override
@@ -491,6 +494,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
         mBaseItem = item;
         backgroundService.getValue().setBackground(item);
+        org.jellyfin.androidtv.stingray.StingrayThemeMusic.show(requireContext(), item);
         if (mBaseItem != null) {
             if (mChannelId != null) {
                 mBaseItem = JavaCompat.copyWithParentId(mBaseItem, mChannelId);

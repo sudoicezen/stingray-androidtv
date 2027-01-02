@@ -59,11 +59,24 @@ class DreamViewModel(
 		}
 		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-	private val _libraryContent = flow {
+	private val _libraryContent = flow<DreamContent?> {
 		// Load first library item after 2 seconds
 		// to force the logo at the start of the screensaver
 		emit(null)
 		delay(2.seconds)
+		// Stingray: the "Photos" screensaver (a synced setting, as on the Roku) shows the server's Immich albums
+		if (org.jellyfin.androidtv.stingray.StingrayGuide.setting("stingray.screensaver") == "photos" && org.jellyfin.androidtv.stingray.StingrayPhotos.available()) {
+			val photos = runCatching { org.jellyfin.androidtv.stingray.StingrayPhotos.screensaverPhotos() }.getOrDefault(emptyList())
+			if (photos.isNotEmpty()) {
+				while (true) {
+					for (photo in photos) {
+						val bitmap = org.jellyfin.androidtv.stingray.StingrayPhotos.loadBitmap(photo.preview) ?: continue
+						emit(DreamContent.Photo(bitmap, photo.caption))
+						delay(15.seconds)
+					}
+				}
+			}
+		}
 
 		val requireParentalRating = userPreferences[UserPreferences.screensaverAgeRatingRequired]
 		val maxParentalRating = userPreferences[UserPreferences.screensaverAgeRatingMax]

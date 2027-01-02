@@ -31,6 +31,7 @@ fun DreamView(
 			DreamContent.Logo -> DreamContentLogo()
 			is DreamContent.LibraryShowcase -> DreamContentLibraryShowcase(content)
 			is DreamContent.NowPlaying -> DreamContentNowPlaying(content)
+			is DreamContent.Photo -> DreamContentPhoto(content)
 		}
 	}
 

@@ -149,5 +149,11 @@
             android:name=".stingray.StingrayMultiviewActivity"
             android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.Jellyfin" />
+
+        <!-- Stingray: Photos (Immich albums) -->
+        <activity
+            android:name=".stingray.StingrayPhotoViewerActivity"
+            android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.Jellyfin" />
     </application>
 </manifest>

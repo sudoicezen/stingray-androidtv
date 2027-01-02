@@ -88,6 +88,7 @@ private fun MainToolbar(
 	}
 	val hasRequests = "seerr" in stingrayFeatures
 	val hasWatchingNow = "watching-now" in stingrayFeatures
+	val hasPhotos = "immich" in stingrayFeatures
 	val activeButtonColors = ButtonDefaults.colors(
 		containerColor = JellyfinTheme.colorScheme.buttonActive,
 		contentColor = JellyfinTheme.colorScheme.onButtonActive,
@@ -171,6 +172,13 @@ private fun MainToolbar(
 						},
 						colors = ButtonDefaults.colors(),
 						content = { Text("Watching now") }
+					)
+					if (hasPhotos) Button(
+						onClick = {
+							(activity as? androidx.fragment.app.FragmentActivity)?.let { org.jellyfin.androidtv.stingray.StingrayPhotos.open(it) }
+						},
+						colors = ButtonDefaults.colors(),
+						content = { Text("Photos") }
 					)
 				}
 			}

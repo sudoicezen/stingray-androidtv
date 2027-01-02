@@ -8,4 +8,7 @@ sealed interface DreamContent {
 	data object Logo : DreamContent
 	data class LibraryShowcase(val item: BaseItemDto, val backdrop: Bitmap, val logo: Bitmap?) : DreamContent
 	data class NowPlaying(val entry: QueueEntry, val item: BaseItemDto) : DreamContent
+
+	/** Stingray: a photo from the server's Immich albums (the "Photos" screensaver). */
+	data class Photo(val bitmap: Bitmap, val caption: String) : DreamContent
 }
