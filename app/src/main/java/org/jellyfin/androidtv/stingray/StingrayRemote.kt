@@ -51,6 +51,9 @@ object StingrayRemote {
 		}
 	}
 
+	// Server notices already shown this run (the server repeats them until they're no longer true)
+	private val shownServerNotices = mutableSetOf<String>()
+
 	fun start(activity: ComponentActivity) {
 		val api by activity.inject<ApiClient>()
 		val playbackHelper by activity.inject<PlaybackHelper>()
@@ -60,10 +63,40 @@ object StingrayRemote {
 				val features = StingrayServer.features(api)
 				val handoff = "handoff" in features
 				val notices = "reminders" in features || "alerts" in features
+				val serverNotices = "server-notices" in features
+				val seerrNotices = "seerr" in features
 				// Without Stingray Server there's nothing to ask for
-				if (!handoff && !notices) return@repeatOnLifecycle
+				if (!handoff && !notices && !serverNotices && !seerrNotices) return@repeatOnLifecycle
 				var nextNotices = 0L
+				var nextServer = 0L
+				var nextSeerr = 0L
 				while (true) {
+					// Stingray Server's own notices (updates, problems, new episodes): every 5 minutes, each shown once
+					if (serverNotices && System.currentTimeMillis() >= nextServer) {
+						nextServer = System.currentTimeMillis() + 5 * 60_000
+						val settings = if ("userprefs" in features) StingrayServer.get(api, "/Stingray/UserPrefs/settings") as? kotlinx.serialization.json.JsonObject else null
+						val on = (settings?.get("stingray.serverNotices") as? JsonPrimitive)?.content?.equals("false", true) != true
+						if (on) for (notice in StingrayServer.get(api, "/Stingray/Server/Notices").objects()) {
+							val key = notice.string("Key").orEmpty()
+							if (key.isEmpty() || !shownServerNotices.add(key)) continue
+							StingrayNoticeCard.add(activity, StingrayNoticeCard.Notice(notice.string("Heading") ?: "Server", notice.string("Text").orEmpty(), null)) {}
+						}
+					}
+					// Seerr requests: ready to watch, declined, or (for approvers) waiting for approval
+					if (seerrNotices && System.currentTimeMillis() >= nextSeerr) {
+						val reply = StingrayServer.get(api, "/Stingray/Seerr/Notices") as? kotlinx.serialization.json.JsonObject
+						val seconds = (reply?.get("Seconds") as? JsonPrimitive)?.longOrNull ?: 120L
+						nextSeerr = System.currentTimeMillis() + seconds.coerceIn(30, 900) * 1000
+						for (notice in reply?.get("Notices").objects()) {
+							val heading = when (notice.string("Kind").orEmpty().lowercase()) {
+								"ready" -> "Ready to watch"
+								"partly" -> "Partly here"
+								"declined" -> "Request declined"
+								else -> "New request"
+							}
+							StingrayNoticeCard.add(activity, StingrayNoticeCard.Notice(heading, notice.string("Text").orEmpty(), null)) {}
+						}
+					}
 					// Reminders and keyword alerts: "X starts in 2 minutes on Y", with Watch
 					if (notices && System.currentTimeMillis() >= nextNotices) {
 						val reply = StingrayServer.get(api, "/Stingray/Live/Notices") as? kotlinx.serialization.json.JsonObject

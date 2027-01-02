@@ -202,6 +202,10 @@ public class BrowseViewFragment extends EnhancedBrowseFragment {
             }
             // Stingray: Networks (says so if Stingray Server is missing or too old)
             gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_NETWORKS_OPTION_ID, "Networks"));
+            gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_TONIGHT_OPTION_ID, "Tonight"));
+            gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_SPORTS_OPTION_ID, "Sports"));
+            gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID, "Recordings manager"));
+            gridRowAdapter.add(new GridButton(LiveTvOption.STINGRAY_LOCALS_OPTION_ID, "My local channels"));
 
             mRowsAdapter.add(new ListRow(gridHeader, gridRowAdapter));
 

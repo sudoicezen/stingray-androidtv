@@ -551,10 +551,65 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         return internalOptions;
     }
 
+    // Stingray: playing through Stingray Server's shared channel (so Start Over works), and whether we've started over
+    private boolean mStingrayShared = false;
+    private boolean mStingrayStartedOver = false;
+
+    public boolean isStingrayShared() {
+        return mStingrayShared;
+    }
+
+    /** Stingray: Start Over (the programme from its beginning), or back to live when already started over. */
+    public void stingrayStartOver() {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (mFragment == null || item == null) return;
+        if (!mStingrayShared) {
+            Utils.showToast(mFragment.getContext(), "Start Over needs this channel to play through Stingray Server");
+            return;
+        }
+        final boolean backToLive = mStingrayStartedOver;
+        java.time.LocalDateTime start = item.getCurrentProgram() != null ? item.getCurrentProgram().getStartDate() : null;
+        Utils.showToast(mFragment.getContext(), backToLive ? "Back to live..." : "Starting over...");
+        org.jellyfin.androidtv.stingray.StingrayLive.startOver(mFragment, item.getId(), start, backToLive, result -> {
+            if (mFragment == null) return kotlin.Unit.INSTANCE;
+            Utils.showToast(mFragment.getContext(), result.message);
+            if (result.url != null && mVideoManager != null) {
+                mStingrayStartedOver = !backToLive;
+                mVideoManager.stopPlayback();
+                startItem(item, 0, org.jellyfin.androidtv.stingray.StingrayLive.streamInfo(item, result.url));
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
     private void playInternal(final BaseItemDto item, final Long position, final VideoOptions internalOptions) {
         if (isLiveTv) {
             updateTvProgramInfo();
             TvManager.setLastLiveTvChannel(item.getId());
+            mStingrayShared = false;
+            mStingrayStartedOver = false;
+            // Stingray: a shared channel through Stingray Server first; Jellyfin's own live stream otherwise
+            org.jellyfin.androidtv.stingray.StingrayLive.watch(mFragment, item, result -> {
+                if (mVideoManager == null || mFragment == null) return kotlin.Unit.INSTANCE;
+                if (result.streamInfo != null) {
+                    mStingrayShared = true;
+                    mCurrentOptions = internalOptions;
+                    startItem(item, position, result.streamInfo);
+                } else if (result.error != null) {
+                    Utils.showToast(mFragment.getContext(), result.error);
+                    mFragment.closePlayer();
+                } else {
+                    playLiveTvFromJellyfin(item, position, internalOptions);
+                }
+                return kotlin.Unit.INSTANCE;
+            });
+        } else {
+            playVideoFromJellyfin(item, position, internalOptions);
+        }
+    }
+
+    private void playLiveTvFromJellyfin(final BaseItemDto item, final Long position, final VideoOptions internalOptions) {
+        {
             //internal/exo player
             Timber.i("Using internal player for Live TV");
             playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
@@ -573,7 +628,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     handlePlaybackInfoError(exception);
                 }
             });
-        } else {
+        }
+    }
+
+    private void playVideoFromJellyfin(final BaseItemDto item, final Long position, final VideoOptions internalOptions) {
+        {
             playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
                 @Override
                 public void onResponse(StreamInfo internalResponse) {

@@ -8,4 +8,12 @@ object LiveTvOption {
 
 	/** Stingray: Networks (every show a channel airs), with Stingray Server. */
 	const val STINGRAY_NETWORKS_OPTION_ID = 6000
+
+	/** Stingray: Tonight (this evening across your channels) and Sports (your teams, all sports on now). */
+	const val STINGRAY_TONIGHT_OPTION_ID = 7000
+	const val STINGRAY_SPORTS_OPTION_ID = 8000
+
+	/** Stingray: the Recordings manager and My Local Channels. */
+	const val STINGRAY_RECORDINGS_OPTION_ID = 9000
+	const val STINGRAY_LOCALS_OPTION_ID = 10000
 }

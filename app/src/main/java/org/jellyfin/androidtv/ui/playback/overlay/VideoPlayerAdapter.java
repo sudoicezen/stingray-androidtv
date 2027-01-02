@@ -147,7 +147,10 @@ public class VideoPlayerAdapter extends PlayerAdapter {
     boolean canRecordLiveTv() {
         org.jellyfin.sdk.model.api.BaseItemDto currentlyPlayingItem = getCurrentlyPlayingItem();
         return currentlyPlayingItem.getCurrentProgram() != null
-                && Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue());
+                && Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())
+                // Stingray: stations can't be recorded
+                && !org.jellyfin.androidtv.stingray.StingrayGuide.INSTANCE.isStation(currentlyPlayingItem)
+                && !org.jellyfin.androidtv.stingray.StingrayGuide.isStationChannel(currentlyPlayingItem.getId());
     }
 
     public void toggleRecording() {

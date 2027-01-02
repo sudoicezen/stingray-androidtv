@@ -81,6 +81,11 @@ private fun MainToolbar(
 	val sessionRepository = koinInject<SessionRepository>()
 	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
 	val activity = LocalActivity.current
+	// Stingray: Requests (Seerr) when Stingray Server has Seerr linked
+	val toolbarApi = koinInject<ApiClient>()
+	val hasRequests by androidx.compose.runtime.produceState(false) {
+		value = "seerr" in org.jellyfin.androidtv.stingray.StingrayServer.features(toolbarApi)
+	}
 	val activeButtonColors = ButtonDefaults.colors(
 		containerColor = JellyfinTheme.colorScheme.buttonActive,
 		contentColor = JellyfinTheme.colorScheme.onButtonActive,
@@ -150,6 +155,13 @@ private fun MainToolbar(
 						},
 						colors = if (activeButton == MainToolbarActiveButton.Search) activeButtonColors else ButtonDefaults.colors(),
 						content = { Text(stringResource(R.string.lbl_search)) }
+					)
+					if (hasRequests) Button(
+						onClick = {
+							(activity as? androidx.fragment.app.FragmentActivity)?.let { org.jellyfin.androidtv.stingray.StingrayRequests.open(it) }
+						},
+						colors = ButtonDefaults.colors(),
+						content = { Text("Requests") }
 					)
 				}
 			}

@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.databinding.ActivityStartupBinding
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
+import org.jellyfin.androidtv.stingray.StingrayPin
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
@@ -122,6 +123,12 @@ class StartupActivity : FragmentActivity() {
 				Timber.i("CurrentUser changed to ${currentUser?.id} while waiting for startup.")
 
 				lifecycleScope.launch {
+					// Stingray: a profile with a PIN asks for it; a wrong PIN goes back to choosing a user
+					val userId = currentUser?.id?.toString()
+					if (userId != null && !StingrayPin.ask(this@StartupActivity, userId, "Enter PIN", currentUser.name.orEmpty())) {
+						sessionRepository.destroyCurrentSession()
+						return@launch
+					}
 					openNextActivity()
 				}
 			} else {

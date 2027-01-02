@@ -241,6 +241,30 @@ public class ItemLauncher {
                             org.jellyfin.androidtv.stingray.StingrayNetworks.open((androidx.fragment.app.FragmentActivity) context);
                         }
                         break;
+
+                    case LiveTvOption.STINGRAY_TONIGHT_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayLiveHubs.openTonight((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
+
+                    case LiveTvOption.STINGRAY_SPORTS_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayLiveHubs.openSports((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
+
+                    case LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayRecordings.open((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
+
+                    case LiveTvOption.STINGRAY_LOCALS_OPTION_ID:
+                        if (context instanceof androidx.fragment.app.FragmentActivity) {
+                            org.jellyfin.androidtv.stingray.StingrayLocals.open((androidx.fragment.app.FragmentActivity) context);
+                        }
+                        break;
                 }
                 break;
         }

@@ -27,6 +27,10 @@ object StingrayGuide {
 	const val LOCAL = "Local"
 	const val MY_TEAMS = "MyTeams"
 	const val NO_ADULT = "adult:none"
+	// Stingray stations (TV channels made from the library) carry the "Stations" tag
+	const val STATIONS = "Stations"
+	const val NO_STATIONS = "stations:none"
+	private const val STATIONS_TAG = "stations"
 	const val TAG_PREFIX = "tag:"
 
 	@Volatile var features: Set<String> = emptySet(); private set
@@ -35,6 +39,12 @@ object StingrayGuide {
 	@Volatile private var otherLocals: Set<String> = emptySet()
 	@Volatile private var localIds: Set<String> = emptySet()
 	@Volatile private var teamIds: Set<String> = emptySet()
+
+	/**
+	 * "Adult channels only" for this visit: never saved, so the PIN is asked again next time (as on the Roku). With it
+	 * on, the guide shows only adult channels, even when Show Adult Channels is off.
+	 */
+	@Volatile var adultOnly: Boolean = false
 
 	/** The channel groups (tags) among the channels this person sees, for the filter list. */
 	@Volatile var groups: List<String> = emptyList(); private set
@@ -78,7 +88,18 @@ object StingrayGuide {
 	}
 
 	/** Whether any channel toggle limits the guide (the "No adult channels" toggle only leaves channels out). */
-	fun channelTogglesOn() = toggles().any { !it.equals(NO_ADULT, ignoreCase = true) }
+	fun channelTogglesOn() = toggles().any { !it.equals(NO_ADULT, ignoreCase = true) && !it.equals(NO_STATIONS, ignoreCase = true) }
+
+	/** Whether a channel is a Stingray station (kept apart from live TV: no Record). */
+	fun isStation(channel: BaseItemDto?) = channel != null && STATIONS_TAG in tagsOf(channel)
+
+	/** The same, by channel id, from the guide's channel list. */
+	@JvmStatic
+	fun isStationChannel(channelId: java.util.UUID?): Boolean {
+		if (channelId == null) return false
+		val channels = org.jellyfin.androidtv.ui.livetv.TvManager.getAllChannels()
+		return isStation(channels.firstOrNull { it.id == channelId })
+	}
 
 	// ---- Loading ----
 
@@ -117,14 +138,19 @@ object StingrayGuide {
 		val hiddenTags = hiddenTags
 		val showAdult = showAdult
 		val noAdult = isOn(NO_ADULT)
+		val noStations = isOn(NO_STATIONS)
+		val adultOnly = adultOnly
 		val list = channels.filter { channel ->
 			val id = normalId(channel.id)
 			val tags = tagsOf(channel)
 			id !in hiddenIds && id !in otherLocals &&
-				(showAdult && !noAdult || "adult" !in tags) &&
+				(if (adultOnly) "adult" in tags else showAdult && !noAdult || "adult" !in tags) &&
+				!(noStations && STATIONS_TAG in tags) &&
 				tags.none { it in hiddenTags }
 		}
-		groups = list.flatMap { it.tags.orEmpty() }.filterNot { it.equals("adult", true) || it.equals(IGNORED_TAG, true) }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+		groups = list.flatMap { it.tags.orEmpty() }
+			.filterNot { it.equals("adult", true) || it.equals(IGNORED_TAG, true) || it.equals(STATIONS_TAG, true) }
+			.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
 		return list
 	}
 
@@ -144,6 +170,7 @@ object StingrayGuide {
 				toggle.equals(FAVORITES, true) -> channel.userData?.isFavorite == true
 				toggle.equals(LOCAL, true) -> id in localIds
 				toggle.equals(MY_TEAMS, true) -> id in teamIds
+				toggle.equals(STATIONS, true) -> STATIONS_TAG in tags
 				toggle.startsWith(TAG_PREFIX, true) -> toggle.substring(TAG_PREFIX.length).lowercase() in tags
 				else -> false
 			}
@@ -170,8 +197,10 @@ object StingrayGuide {
 			toggle.equals(FAVORITES, true) -> "favourites"
 			toggle.equals(LOCAL, true) -> "local"
 			toggle.equals(MY_TEAMS, true) -> "my teams"
+			toggle.equals(STATIONS, true) -> "stations"
+			toggle.equals(NO_STATIONS, true) -> "no stations"
 			toggle.startsWith(TAG_PREFIX, true) -> toggle.substring(TAG_PREFIX.length)
 			else -> null
 		}
-	}.joinToString(", ")
+	}.let { if (adultOnly) it + "adult only" else it }.joinToString(", ")
 }

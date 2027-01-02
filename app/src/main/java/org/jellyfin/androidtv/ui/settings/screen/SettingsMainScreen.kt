@@ -91,6 +91,19 @@ fun SettingsMainScreen() {
 
 		}
 
+		// Stingray: a PIN for this profile on this TV (asked when opening Stingray as it, and for adult channels)
+		item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				headingContent = { Text("Profile PIN") },
+				captionContent = { Text("Ask for a 4-digit PIN when opening this profile on this TV") },
+				onClick = {
+					userRepository.currentUser.value?.id?.toString()?.let { org.jellyfin.androidtv.stingray.StingrayPin.edit(context, it) }
+				},
+				modifier = Modifier.focusKey("stingray_pin"),
+			)
+		}
+
 		// Stingray: Invite someone, for administrators when Stingray Server has Wizarr linked
 		if (canInvite) item {
 			ListButton(

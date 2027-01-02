@@ -36,6 +36,7 @@ object StingrayUpdater {
 	private const val PREFS = "stingray_updates"
 	private const val SKIPPED = "skipped"
 	private const val START_DELAY_MS = 8_000L
+	private const val DEV_RELEASE = "https://github.com/sudoicezen/stingray-androidtv/releases/download/dev/"
 
 	/** Whether [newest] is a later version than [installed] ("0.5.0" vs "0.4.0"); anything unreadable is not. */
 	fun isNewer(newest: String?, installed: String?): Boolean {
@@ -59,6 +60,7 @@ object StingrayUpdater {
 		// A debug build is signed with another key, so it doesn't offer updates; for testing, a "debug_offer" flag in
 		// its stingray_updates preferences (set with adb run-as) lets it, and the release then installs as its own app
 		val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+		if (BuildConfig.DEV_BUILD > 0) return checkDev(activity)
 		if (BuildConfig.DEBUG && !prefs.getBoolean("debug_offer", false)) return
 		val api by activity.inject<ApiClient>()
 		activity.lifecycleScope.launch {
@@ -73,13 +75,38 @@ object StingrayUpdater {
 			AlertDialog.Builder(activity)
 				.setTitle("Stingray $newest is ready")
 				.setMessage("Your server has a newer Stingray for Android TV (this TV has $installed).")
-				.setPositiveButton("Update") { _, _ -> update(activity, api, path, newest) }
+				.setPositiveButton("Update") { _, _ -> update(activity, newest) { download(api.baseUrl?.trimEnd('/')?.plus(path), newest, it) } }
 				.setNegativeButton("Not now") { _, _ -> prefs.edit().putString(SKIPPED, newest).apply() }
 				.show()
 		}
 	}
 
-	private fun update(activity: ComponentActivity, api: ApiClient, path: String, version: String) {
+	/**
+	 * Stingray Dev (a CI build of the dev branch): asks GitHub's rolling "dev" pre-release, not the server, each time
+	 * the app opens, and offers every newer build at once, with what changed, so testing a change is one click.
+	 */
+	private fun checkDev(activity: ComponentActivity) {
+		activity.lifecycleScope.launch {
+			delay(START_DELAY_MS / 2)
+			val info = withContext(Dispatchers.IO) {
+				runCatching {
+					val text = fetch(DEV_RELEASE + "dev.json")?.use { it.readText() } ?: return@runCatching null
+					kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject
+				}.onFailure { Timber.w(it, "Stingray Dev update check failed") }.getOrNull()
+			} ?: return@launch
+			val build = info.string("Build")?.toIntOrNull() ?: return@launch
+			if (build <= BuildConfig.DEV_BUILD) return@launch
+			val version = "dev $build"
+			AlertDialog.Builder(activity)
+				.setTitle("Stingray Dev build $build is ready")
+				.setMessage("This TV has build ${BuildConfig.DEV_BUILD}.\n\n" + (info.string("Notes") ?: "").take(1500))
+				.setPositiveButton("Update") { _, _ -> update(activity, version) { download(DEV_RELEASE + "stingray-androidtv-dev.apk", version, it) } }
+				.setNegativeButton("Not now", null)
+				.show()
+		}
+	}
+
+	private fun update(activity: ComponentActivity, version: String, fetchApk: (File) -> File?) {
 		// Android 8+: the person allows Stingray to install apps once
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
 			Toast.makeText(activity, "Allow Stingray to install updates, then press Back: the update carries on.", Toast.LENGTH_LONG).show()
@@ -96,7 +123,7 @@ object StingrayUpdater {
 				override fun onResume(owner: LifecycleOwner) {
 					if (!left) return
 					activity.lifecycle.removeObserver(this)
-					if (activity.packageManager.canRequestPackageInstalls()) update(activity, api, path, version)
+					if (activity.packageManager.canRequestPackageInstalls()) update(activity, version, fetchApk)
 					else Toast.makeText(activity, "Stingray isn't allowed to install updates, so it stays on this version for now.", Toast.LENGTH_LONG).show()
 				}
 			})
@@ -111,7 +138,7 @@ object StingrayUpdater {
 
 		Toast.makeText(activity, "Downloading Stingray $version…", Toast.LENGTH_SHORT).show()
 		activity.lifecycleScope.launch {
-			val file = withContext(Dispatchers.IO) { download(api, path, version, File(activity.cacheDir, "updates")) }
+			val file = withContext(Dispatchers.IO) { fetchApk(File(activity.cacheDir, "updates")) }
 			if (file == null) {
 				Toast.makeText(activity, "Couldn't download the update. Try again later.", Toast.LENGTH_LONG).show()
 				return@launch
@@ -130,21 +157,36 @@ object StingrayUpdater {
 		}
 	}
 
-	// Into the app's own cache (the only update kept), straight from this server
-	private fun download(api: ApiClient, path: String, version: String, folder: File): File? = runCatching {
-		val base = api.baseUrl?.trimEnd('/') ?: return null
+	// Into the app's own cache (the only update kept): from this server, or GitHub for Stingray Dev
+	private fun download(url: String?, version: String, folder: File): File? = runCatching {
+		url ?: return null
 		folder.mkdirs()
 		folder.listFiles()?.forEach { it.delete() }
-		val file = File(folder, "stingray-androidtv-$version.apk")
-		val connection = URL(base + path).openConnection() as HttpURLConnection
+		val file = File(folder, "stingray-androidtv-$version.apk".replace(' ', '-'))
+		val connection = open(url) ?: return null
 		try {
-			connection.connectTimeout = 15_000
-			connection.readTimeout = 60_000
-			if (connection.responseCode !in 200..299) return null
 			connection.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
 		} finally {
 			connection.disconnect()
 		}
 		file
 	}.onFailure { Timber.w(it, "Stingray update download failed") }.getOrNull()
+
+	private fun fetch(url: String): java.io.Reader? {
+		val connection = open(url) ?: return null
+		return connection.inputStream.bufferedReader()
+	}
+
+	// GitHub answers with a redirect to its file host, which HttpURLConnection follows (both https)
+	private fun open(url: String): HttpURLConnection? {
+		val connection = URL(url).openConnection() as HttpURLConnection
+		connection.connectTimeout = 15_000
+		connection.readTimeout = 60_000
+		connection.instanceFollowRedirects = true
+		if (connection.responseCode !in 200..299) {
+			connection.disconnect()
+			return null
+		}
+		return connection
+	}
 }

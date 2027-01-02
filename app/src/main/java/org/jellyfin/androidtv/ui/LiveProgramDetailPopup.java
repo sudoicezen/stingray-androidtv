@@ -108,7 +108,9 @@ public class LiveProgramDetailPopup {
                 mFirstButton = createTuneButton();
             }
 
-            if (Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())) {
+            // Stingray: stations can't be recorded (everything on them is already in the library)
+            if (Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())
+                    && !org.jellyfin.androidtv.stingray.StingrayGuide.isStationChannel(mProgram.getChannelId())) {
                 if (mProgram.getTimerId() != null) {
                     // cancel button
                     Button cancel = new Button(mContext);

@@ -859,7 +859,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             mDetailsOverviewRow.addAction(trailerButton);
         }
 
-        if (mProgramInfo != null && Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())) {
+        if (mProgramInfo != null && Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())
+                && !org.jellyfin.androidtv.stingray.StingrayGuide.isStationChannel(mProgramInfo.getChannelId())) {
             if (mBaseItem.getEndDate().isAfter(LocalDateTime.now())) {
                 //Record button
                 mRecordButton = TextUnderButton.create(requireContext(), R.drawable.ic_record, buttonSize, 4, getString(R.string.lbl_record), new View.OnClickListener() {

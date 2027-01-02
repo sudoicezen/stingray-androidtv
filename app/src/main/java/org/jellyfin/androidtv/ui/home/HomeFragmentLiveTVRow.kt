@@ -36,6 +36,10 @@ class HomeFragmentLiveTVRow(
 
 		// Stingray: Networks (says so if Stingray Server is missing or too old)
 		adapter.add(GridButton(LiveTvOption.STINGRAY_NETWORKS_OPTION_ID, "Networks"))
+		adapter.add(GridButton(LiveTvOption.STINGRAY_TONIGHT_OPTION_ID, "Tonight"))
+		adapter.add(GridButton(LiveTvOption.STINGRAY_SPORTS_OPTION_ID, "Sports"))
+		adapter.add(GridButton(LiveTvOption.STINGRAY_RECORDINGS_OPTION_ID, "Recordings manager"))
+		adapter.add(GridButton(LiveTvOption.STINGRAY_LOCALS_OPTION_ID, "My local channels"))
 
 		rowsAdapter.add(ListRow(header, adapter))
 	}

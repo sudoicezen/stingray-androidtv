@@ -21,6 +21,8 @@ android {
 		applicationId = STINGRAY_APP_ID
 		versionName = project.getVersionName()
 		versionCode = getVersionCode(versionName!!)
+		// The dev build number (CI run number); 0 in every other build
+		buildConfigField("int", "DEV_BUILD", (getProperty("stingray.devBuild")?.toIntOrNull() ?: 0).toString())
 	}
 
 	buildFeatures {
@@ -74,6 +76,21 @@ android {
 			signingConfig = signingConfigs.findByName("release")
 		}
 
+		// Stingray Dev: built by CI from the dev branch and signed with the release key, installs beside Stingray and
+		// updates itself from the rolling "dev" GitHub pre-release (see StingrayUpdater), for testing on a real TV
+		create("dev") {
+			initWith(getByName("release"))
+			matchingFallbacks += listOf("release")
+			isMinifyEnabled = false
+			isShrinkResources = false
+			applicationIdSuffix = ".dev"
+
+			resValue("string", "app_id", STINGRAY_APP_ID + applicationIdSuffix)
+			resValue("string", "app_search_suggest_authority", "${STINGRAY_APP_ID + applicationIdSuffix}.content")
+			resValue("string", "app_search_suggest_intent_data", "content://${STINGRAY_APP_ID + applicationIdSuffix}.content/intent")
+			resValue("string", "app_name", "@string/app_name_dev")
+		}
+
 		debug {
 			// Use different application id to run release and debug at the same time
 			applicationIdSuffix = ".debug"
@@ -98,6 +115,14 @@ android {
 
 	testOptions.unitTests.all {
 		it.useJUnitPlatform()
+	}
+}
+
+// A dev build's version code is its build number above every release's, so each one installs over the last
+androidComponents {
+	onVariants(selector().withBuildType("dev")) { variant ->
+		val build = project.getProperty("stingray.devBuild")?.toIntOrNull() ?: 0
+		variant.outputs.forEach { it.versionCode.set(200_000_000 + build) }
 	}
 }
 
