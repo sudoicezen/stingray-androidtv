@@ -236,6 +236,8 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 			else -> baseItem?.primaryImageAspectRatio?.toFloat() ?: ImageHelper.ASPECT_RATIO_7_9.toFloat()
 		},
 		image = getImage(imageType),
+		// Stingray: a channel logo standing in for a missing programme picture is fitted, not cropped
+		scaleType = if (getImage(imageType)?.source == org.jellyfin.androidtv.util.apiclient.JellyfinImageSource.CHANNEL) ImageView.ScaleType.FIT_CENTER else null,
 		iconRes = R.drawable.ic_tv,
 		overrideShowInfo = true,
 	)

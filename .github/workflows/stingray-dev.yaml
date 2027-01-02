@@ -49,7 +49,7 @@ jobs:
           rm -f "$RUNNER_TEMP/stingray-release.jks"
           python3 - <<'PY'
           import json, os, subprocess
-          log = subprocess.run(["git", "log", "-1", "--format=%s%n%n%b"], capture_output=True, text=True).stdout.strip()
+          log = "\n".join(l for l in subprocess.run(["git", "log", "-1", "--format=%s%n%n%b"], capture_output=True, text=True).stdout.splitlines() if not l.startswith("Co-Authored-By")).strip()
           json.dump({"Build": os.environ["GITHUB_RUN_NUMBER"], "Commit": os.environ["GITHUB_SHA"][:7], "Notes": log},
                     open("dev.json", "w"))
           PY

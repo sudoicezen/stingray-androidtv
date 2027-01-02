@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.AnyRes
 import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
+import org.jellyfin.androidtv.util.apiclient.channelPrimaryImage
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
@@ -57,7 +58,7 @@ class ImageHelper(
 		val image = when {
 			preferParentThumb && item.type == BaseItemKind.EPISODE -> item.parentImages[ImageType.THUMB] ?: item.seriesThumbImage
 			item.type == BaseItemKind.SEASON -> item.itemImages[ImageType.PRIMARY] ?: item.seriesPrimaryImage
-			item.type == BaseItemKind.PROGRAM && item.imageTags?.containsKey(ImageType.THUMB) == true -> item.itemImages[ImageType.THUMB]
+			item.type == BaseItemKind.PROGRAM -> item.itemImages[ImageType.THUMB] ?: item.itemImages[ImageType.PRIMARY] ?: item.channelPrimaryImage
 			item.type == BaseItemKind.AUDIO -> item.albumPrimaryImage
 			else -> null
 		} ?: item.itemImages[ImageType.PRIMARY]
